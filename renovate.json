@@ -102,6 +102,22 @@
       "matchUpdateTypes": ["major", "minor"],
       "groupName": "Cargo updates",
       "automerge": false
+    },
+    {
+      "description": "Group Go patch updates; automerge patch only",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "Go patch",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Go major/minor: open PR, do not automerge",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "Go updates",
+      "automerge": false
     }
   ]
 }

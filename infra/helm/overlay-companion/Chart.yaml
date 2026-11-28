@@ -1,6 +1,6 @@
 apiVersion: v2
 name: overlay-companion
-description: Overlay Companion MCP — management server + web frontend (TS), SurrealDB, optional OpenFGA, optional ingress.
+description: Overlay Companion MCP — management server + web frontend (TS), embedded libSQL, optional OpenFGA, optional ingress.
 type: application
 version: 0.1.0
 appVersion: "1.0.0"

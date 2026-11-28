@@ -5,9 +5,9 @@ namespace OverlayCompanion.Tests.Playwright;
 
 /// <summary>
 /// End-to-end tests for saved VM connections (Playwright + FireFox): Add
-/// Connection modal, card render, reload + persistence (server + SurrealDB),
+/// Connection modal, card render, reload + persistence (server + libSQL),
 /// edit, delete, and the Test Connection button. Requires a running server
-/// with LOCAL_AUTH_ENABLED=true, SIGNUP_ALLOWED=true, and reachable SurrealDB.
+/// with LOCAL_AUTH_ENABLED=true, SIGNUP_ALLOWED=true, and reachable libSQL database.
 /// </summary>
 [TestClass]
 public class ConnectionFlowTests : PlaywrightWebTestBase

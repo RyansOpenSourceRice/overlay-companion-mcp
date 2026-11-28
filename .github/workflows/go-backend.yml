@@ -1,0 +1,60 @@
+name: Go Backend
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/go-backend.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+  workflow_dispatch:
+
+# Prefs §9: Go is the permanent backend default. Cheap compile+test job,
+# runs on the shared forge like the other lint/test gates.
+permissions:
+  contents: read
+
+jobs:
+  go-backend:
+    name: Go build, vet, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Build
+        run: |
+          cd backend
+          go build ./...
+
+      - name: Vet
+        run: |
+          cd backend
+          go vet ./...
+
+      - name: Gofmt check
+        run: |
+          cd backend
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then
+            echo "Unformatted Go files:"
+            echo "$out"
+            exit 1
+          fi
+
+      - name: Test
+        run: |
+          cd backend
+          go test ./...

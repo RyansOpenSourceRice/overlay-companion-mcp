@@ -9,7 +9,7 @@ The management server (web UI + API + auth) is available at:
   then open http://localhost:8080
   {{- end }}
 
-SurrealDB: {{ if .Values.surrealdb.enabled }}in-cluster ({{ include "overlay-companion.fullname" . }}-surrealdb){{ else }}external{{ end }}
+Database: libSQL (embedded file at /data, PVC {{ include "overlay-companion.fullname" . }}-data){{ if ne .Values.libsql.url "file:/data/companion.db" }} — overridden to {{ .Values.libsql.url }}{{ end }}
 OpenFGA:   {{ if .Values.openfga.enabled }}in-cluster ({{ include "overlay-companion.fullname" . }}-openfga){{ else }}disabled (owner-scoped authz){{ end }}
 
 NOTE: BETTER_AUTH_SECRET must be set (values.config.betterAuthSecret) for a

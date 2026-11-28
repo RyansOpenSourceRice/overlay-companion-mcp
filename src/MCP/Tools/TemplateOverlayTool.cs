@@ -92,7 +92,7 @@ public static class TemplateOverlayTool
             // Persistent by default: a semi-transparent annotation vanishing
             // after 5s reads as "the overlay never appeared". Explicit timeout
             // support belongs in templateParams when an agent wants ephemerality.
-                // Default persistent (see docs/REQUIREMENTS.md R2); an explicit
+            // Default persistent (see docs/REQUIREMENTS.md R2); an explicit
             // templateParams["timeoutms"] makes it ephemeral. Keys are
             // lowercased by ParseParams.
             TemporaryMs = @params.TryGetValue("timeoutms", out var _t)

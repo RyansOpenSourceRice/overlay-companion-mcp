@@ -79,7 +79,7 @@ its own Kysely migrations. User-scoped access is enforced in the store queries.
   the top level; `write` is granted only to the one job that needs it (SARIF
   upload, GHCR push, release/asset creation, branch push), satisfying the
   Scorecard `Token-Permissions` check.
-- **Secret scanning**: gitleaks, detect-secrets, and detect-private-key run in
+- **Secret scanning**: betterleaks and detect-private-key run in
   the pre-commit suite (`.pre-commit-config.yaml`).
 - **StepSecurity stance**: `step-security/harden-runner` is Apache-2.0 and free,
   but its "Global Block List" is fetched at runtime from StepSecurity's hosted

@@ -105,7 +105,9 @@ def test_native_http_transport():
                 print("⚠️ HTTP Initialize returned 200 but couldn't parse SSE response")
                 print(f"Raw response: {response.text[:200]}...")
         else:
-            print(f"❌ HTTP Initialize failed: {response.status_code} - {response.text}")
+            print(
+                f"❌ HTTP Initialize failed: {response.status_code} - {response.text}"
+            )
             return False
 
         # Test 2: Tools list
@@ -132,7 +134,9 @@ def test_native_http_transport():
             else:
                 print("⚠️ HTTP Tools list returned 200 but couldn't parse SSE response")
         else:
-            print(f"❌ HTTP Tools list failed: {response.status_code} - {response.text}")
+            print(
+                f"❌ HTTP Tools list failed: {response.status_code} - {response.text}"
+            )
             return False
 
         # Test 3: Set mode
@@ -236,7 +240,9 @@ def test_native_http_transport():
             else:
                 print("⚠️ HTTP Screenshot returned 200 but couldn't parse SSE response")
         else:
-            print(f"❌ HTTP Screenshot failed: {response.status_code} - {response.text}")
+            print(
+                f"❌ HTTP Screenshot failed: {response.status_code} - {response.text}"
+            )
 
         # Test 6: Multiple concurrent requests (test multi-client support)
         print("🔄 Test 6: Concurrent Requests (Multi-client Support)...")

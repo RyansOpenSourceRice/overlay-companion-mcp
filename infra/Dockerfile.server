@@ -2,8 +2,9 @@
 #
 # This is the "solo app container": it builds the web frontend (infra/web) and
 # the TypeScript management server (infra/server) and runs `node dist/server.js`
-# directly (no supervisor). It needs SurrealDB (and optionally OpenFGA) as
-# separate services — see infra/compose.minimal.yml.
+# directly (no supervisor). It opens libSQL as an embedded file by default
+# (Turso Cloud / libsql-server via LIBSQL_URL need no extra service), and
+# optionally talks to OpenFGA — see infra/compose.minimal.yml.
 #
 # Build:  podman build -f infra/Dockerfile.server -t overlay-companion/server .
 # Run:    see infra/compose.minimal.yml

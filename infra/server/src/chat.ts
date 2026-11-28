@@ -20,6 +20,15 @@ export interface ChatToolCall {
   arguments: Record<string, unknown>;
 }
 
+/** Per-turn latency + spend accounting, filled by stream(). */
+export interface TurnStats {
+  /** Wall-clock ms from request to stream end (provider-side). */
+  providerMs?: number;
+  /** Tokens reported by the provider via stream usage (needs stream_options). */
+  promptTokens?: number;
+  completionTokens?: number;
+}
+
 export interface ChatSessionOptions {
   mcpServerUrl: string;
   providerBaseUrl: string;
@@ -923,15 +932,19 @@ export class InteriorChat {
    * against the C# MCP server and returns the final assistant text.
    * `messages` uses the OpenAI chat shape; the model may request tools.
    */
-  async *stream(opts: ChatSessionOptions, messages: Array<Record<string, unknown>>, toolDefs?: Array<{ name: string; description: string; parameters: Record<string, unknown> }>): AsyncGenerator<string> {
+  async *stream(opts: ChatSessionOptions, messages: Array<Record<string, unknown>>, toolDefs?: Array<{ name: string; description: string; parameters: Record<string, unknown> }>, stats?: TurnStats): AsyncGenerator<string> {
     if (!opts.providerApiKey) {
       yield 'The chat provider is not configured. Ask an admin to set the provider API key in Settings.';
       return;
     }
+    const t0 = Date.now();
     const body: Record<string, unknown> = {
       model: opts.providerModel,
       messages,
       stream: true,
+      // Ask for the terminal usage chunk so turns can account token spend
+      // (OpenRouter honors OpenAI's stream_options.include_usage).
+      stream_options: { include_usage: true },
       tools: (toolDefs ?? TOOL_ALLOWLIST).map((t) => ({ type: 'function', function: t })),
     };
     const res = await fetch(`${opts.providerBaseUrl}/chat/completions`, {
@@ -1041,6 +1054,12 @@ export class InteriorChat {
             if (data === '[DONE]') continue;
             try {
               const chunk = JSON.parse(data);
+              // Terminal usage chunk (no choices): account token spend.
+              if (chunk.usage && stats) {
+                const u = chunk.usage as Record<string, unknown>;
+                if (typeof u.prompt_tokens === 'number') stats.promptTokens = u.prompt_tokens;
+                if (typeof u.completion_tokens === 'number') stats.completionTokens = u.completion_tokens;
+              }
               const choice = chunk.choices?.[0];
               // Reasoning models stream their chain-of-thought in a separate
               // delta; forward it so the panel can render a collapsible
@@ -1113,6 +1132,7 @@ export class InteriorChat {
       if (tailK.visible) yield JSON.stringify({ __thinking: tailK.visible });
     } finally {
       reader.releaseLock();
+      if (stats) stats.providerMs = Date.now() - t0;
     }
   }
 

@@ -15,28 +15,30 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Official MCP C# SDK (preview versions) -->
-    <PackageReference Include="ModelContextProtocol" Version="2.2.0" />
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.2.0" />
+    <!-- Official MCP C# SDK -->
+    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
 
-    <!-- Microsoft Extensions for hosting and DI (aligned to 10.0.7) -->
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.7" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.7" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.7" />
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.7" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.7" />
+    <!-- Microsoft Extensions for hosting and DI (aligned to 10.0.15; major 11
+         needs net9+ so this stays on 10.x while the project targets net8.0) -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.15" />
 
     <!-- Web-only build: GTK4 desktop UI removed -->
 
     <!-- System libraries (updated for security) -->
-    <PackageReference Include="System.Text.Json" Version="10.0.7" />
-    <PackageReference Include="System.Drawing.Common" Version="10.0.11" />
+    <PackageReference Include="System.Text.Json" Version="10.0.15" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.15" />
 
     <!-- OpenTelemetry: export MCP tool-call traces to OTLP/Jaeger.
-         Kept >= 1.11.2 to clear the 1.9.x DoS advisory (GHSA-4625-4j76-fww9). -->
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.12.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.12.0" />
-    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.3" />
+         Kept >= 1.11.2 to clear the 1.9.x DoS advisory (GHSA-4625-4j76-fww9).
+         1.20.x is the newest line still targeting net8.0 (1.21+ needs net10+). -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.2" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
   </ItemGroup>
 
   <ItemGroup>

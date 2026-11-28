@@ -2,9 +2,9 @@
 
 Deploys the Overlay Companion MCP management server (web frontend + TS server,
 the "solo app container" from `infra/Dockerfile.server`) on Kubernetes, with
-SurrealDB (the only database, §9) and optional OpenFGA (fine-grained
-authorization, D-017). It mirrors `infra/compose.minimal.yml` so the same
-configuration works under podman/docker compose and Kubernetes.
+libSQL (the engine behind Turso — the only database, §9) and optional OpenFGA
+(fine-grained authorization, D-017). It mirrors `infra/compose.minimal.yml` so
+the same configuration works under podman/docker compose and Kubernetes.
 
 ## Install
 
@@ -47,16 +47,16 @@ the creator as the connection owner; read/update/delete/test/touch are gated by
 fail-closed `Check()` (viewer/operator/owner). You can also run OpenFGA outside
 the cluster and set `OPENFGA_URL` via an external config.
 
-## External SurrealDB
+## Remote libSQL (Turso Cloud / libsql-server)
 
-To use an existing SurrealDB instead of the in-cluster StatefulSet:
+The default is the embedded file (`file:/data/companion.db` on the `data`
+PVC). To use Turso Cloud or a self-hosted `libsql-server` instead:
 
 ```bash
 helm install overlay-companion infra/helm/overlay-companion \
-  --set surrealdb.enabled=false \
-  --set surrealdb.externalUrl=http://surrealdb.example.com:8000 \
-  --set surrealdb.username=root \
-  --set surrealdb.password=your-password
+  --set libsql.url='libsql://<db>.turso.io' \
+  --set libsql.authToken='<token>' \
+  --set libsql.persistence.enabled=false
 ```
 
 ## Values
@@ -67,6 +67,8 @@ See `values.yaml` for the full reference. Key settings:
 |-----------|-------------|---------|
 | `config.betterAuthSecret` | Session-signing secret (required in prod) | `""` |
 | `config.adminEmail` | Email granted the admin role on login | `""` |
-| `surrealdb.enabled` | Deploy the in-cluster SurrealDB StatefulSet | `true` |
+| `libsql.url` | Database URL (`file:` embedded, `libsql://` Turso, `http(s)://` server) | `file:/data/companion.db` |
+| `libsql.authToken` | Token for Turso Cloud / remote server | `""` |
+| `libsql.persistence.enabled` | Create the `data` PVC for the embedded file | `true` |
 | `openfga.enabled` | Deploy OpenFGA + enable enforcement | `false` |
 | `ingress.enabled` | Expose via Ingress | `false` |

@@ -42,8 +42,6 @@ spec:
             - secretRef:
                 name: {{ include "overlay-companion.fullname" . }}
           env:
-            - name: SURREALDB_URL
-              value: {{ if .Values.surrealdb.enabled }}http://{{ include "overlay-companion.fullname" . }}-surrealdb:8000{{ else }}{{ .Values.surrealdb.externalUrl | default "http://surrealdb:8000" }}{{ end }}
             - name: OPENFGA_ENABLED
               value: {{ .Values.openfga.enabled | quote }}
             - name: OPENFGA_URL
@@ -62,3 +60,14 @@ spec:
             periodSeconds: 10
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.libsql.persistence.enabled }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          {{- end }}
+      {{- if .Values.libsql.persistence.enabled }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "overlay-companion.fullname" . }}-data
+      {{- end }}

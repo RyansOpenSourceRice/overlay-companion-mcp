@@ -462,7 +462,7 @@ export async function renderSettingsForms(container: HTMLElement, user: CurrentU
   void refreshTlsStatus(statusLine, isAdmin);
 
   // Fine-grained authorization (D-017): OpenFGA is a separate service (like
-  // SurrealDB/Keycloak) — never embedded in the app. When enabled, the server
+  // libSQL-server/Keycloak when decoupled) — never embedded in the app. When enabled, the server
   // enforces owner/operator/viewer relations on saved connections (fail-closed).
   // storeId/modelId are provisioned by the server and shown read-only here.
   const openfga = (settings.openfga?.['openfga.settings'] as Record<string, unknown>) ?? {};

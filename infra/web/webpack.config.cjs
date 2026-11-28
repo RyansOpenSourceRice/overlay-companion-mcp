@@ -1,38 +1,10 @@
-import path from 'path';
-import { fileURLToPath } from 'url';
-import { Configuration, WebpackOptionsNormalized } from 'webpack';
-import HtmlWebpackPlugin from 'html-webpack-plugin';
-import CopyWebpackPlugin from 'copy-webpack-plugin';
+// Webpack configuration (CommonJS so webpack-cli can load it on any Node
+// version — no TS loader or ESM/CJS interop involved in config loading).
+const path = require('path');
+const HtmlWebpackPlugin = require('html-webpack-plugin');
+const CopyWebpackPlugin = require('copy-webpack-plugin');
 
-// Resolve __dirname for both ESM and CommonJS config-loading contexts.
-// In ESM, __dirname/__filename are not defined; fall back to import.meta.url.
-const __dirname = ((): string => {
-  try {
-    // CommonJS path
-    return typeof (globalThis as any).__dirname === 'string'
-      ? (globalThis as any).__dirname
-      : path.dirname(fileURLToPath(import.meta.url));
-  } catch {
-    return process.cwd();
-  }
-})();
-
-// webpack-dev-server options live on the config object at runtime even though
-// they are typed by a separate package; declare the shape we use.
-type WebpackConfigWithDevServer = Configuration & {
-  devServer?: {
-    static?: { directory: string };
-    compress?: boolean;
-    port?: number;
-    hot?: boolean;
-    historyApiFallback?: boolean;
-    proxy?: Record<string, unknown>;
-  };
-};
-
-type WebpackEnv = Record<string, unknown> & { mode?: 'production' | 'development' | 'none' };
-
-const config = (env: WebpackEnv, argv: WebpackOptionsNormalized): WebpackConfigWithDevServer => {
+module.exports = (env, argv) => {
   const isProduction = argv.mode === 'production';
 
   return {
@@ -118,5 +90,3 @@ const config = (env: WebpackEnv, argv: WebpackOptionsNormalized): WebpackConfigW
     },
   };
 };
-
-export default config;

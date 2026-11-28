@@ -25,7 +25,7 @@ Per §9 (Logs — built for AI, not people), each line includes:
 - `trace_id`, `span_id`
 - `fields` (event-specific)
 
-Security-relevant events are also written to the SurrealDB `audit_log` table
+Security-relevant events are also written to the libSQL `audit_log` table
 (login success/failure, logout, account deletion, config changes, connection
 tests). The audit log is the authoritative record; the JSONL stream is what gets
 shipped to Wazuh.
@@ -42,7 +42,7 @@ the **Settings → Wazuh / SIEM log shipping** card:
 5. Enter the **API key** if your collector requires one.
 6. Save.
 
-The setting is stored in SurrealDB `app_config` under `wazuh.shipper` and is
+The setting is stored in libSQL `app_config` under `wazuh.shipper` and is
 hot-applied. Env vars (`WAZUH_ENABLED`, `WAZUH_ENDPOINT`) are bootstrap
 defaults only.
 

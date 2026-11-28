@@ -339,7 +339,7 @@ app.use(((req, res, next) => {
 
 // Better Auth routes — the real auth engine (sign-in, sign-up, sign-out,
 // session, passkeys/TOTP/2FA, RBAC, social OAuth). Mounted before app routes.
-app.all('/api/auth/*', (async (req: Request, res: Response) => {
+app.all('/api/auth/*splat', (async (req: Request, res: Response) => {
   try {
     await ensureBetterAuthDb();
   } catch (err) {
@@ -680,7 +680,7 @@ function handleViewportUpdate(payload: unknown, clientId: string): void {
 // MCP proxy). Admin knobs in libSQL (`limits.<surface>`), short block
 // windows, admin bypass on chat. Login/TOTP keep strict IP rate limits below.
 import { AdaptiveLimits } from './adaptive-limits.js';
-import type { ChatSessionOptions } from './chat.js';
+import type { ChatSessionOptions, TurnStats } from './chat.js';
 import { pushFrame, pushPreview, latestFrame, currentPreview, mirrorControl, overlayControl, getBridgeOverlays, setBridgeOverlays, latestContentBounds } from './screen-mirror.js';
 
 // SECURITY: Rate limiting for authentication and MCP proxy to prevent abuse
@@ -764,6 +764,13 @@ function makeLimitGuard(surface: 'chat' | 'connections' | 'mcpProxy', costArg?: 
 
 function clientIp(req: Request): string | undefined {
   return req.ip;
+}
+
+// Express 5 types single-value route params as `string | string[]`.
+// All `:id`/`:category`/`:key`/`:protocol` segments here are single values.
+function routeParam(req: Request, name: string): string {
+  const v = req.params[name];
+  return Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
 }
 
 // ---- Authentication routes ----------------------------------------------
@@ -1142,12 +1149,13 @@ app.get('/api/settings', settingsLimiter, requireBetterAuthSession, (async (_req
 
 // GET /api/settings/:category/:key — a single config value.
 app.get('/api/settings/:category/:key', settingsLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
-  const value = await libSqlStore.getConfig(`${req.params.category}.${req.params.key}`);
+  const fullKey = `${routeParam(req, 'category')}.${routeParam(req, 'key')}`;
+  const value = await libSqlStore.getConfig(fullKey);
   if (value === null) {
     res.status(404).json({ error: { code: 'not_found', message: 'Setting not set.' } });
     return;
   }
-  res.json({ value: redactSecrets(`${req.params.category}.${req.params.key}`, value) });
+  res.json({ value: redactSecrets(fullKey, value) });
 }) as RequestHandler);
 
 // ---- Per-user assistant preferences (Phase 3 + 3.5 + 5 + 6) ---------------
@@ -1342,7 +1350,8 @@ app.get('/api/admin/limits', settingsLimiter, requireBetterAuthSession, requireA
 // Requires CSRF. The body is the structured value object.
 app.put('/api/settings/:category/:key', settingsLimiter, requireBetterAuthSession, requireAdmin(), (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
-  const { category, key } = req.params;
+  const category = routeParam(req, 'category');
+  const key = routeParam(req, 'key');
   const value = req.body as Record<string, unknown>;
   if (!value || typeof value !== 'object') {
     res.status(400).json({ error: { code: 'invalid_request', message: 'Value must be an object.' } });
@@ -1494,7 +1503,7 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
   const state = (req as Request & { authState?: AuthState }).authState!;
   // planApproved:true — sent ONLY by the panel's Go button (explicit consent;
   // never derived from message text by the client).
-  const { messages, planApproved } = (req.body ?? {}) as { messages?: Array<Record<string, unknown>>; planApproved?: boolean };
+    const { messages, planApproved } = (req.body ?? {}) as { messages?: Array<Record<string, unknown>>; planApproved?: boolean; role?: string };
   if (!Array.isArray(messages) || messages.length === 0) {
     res.status(400).json({ error: { code: 'bad_request', message: 'messages[] is required.' } });
     return;
@@ -1520,6 +1529,22 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
       model: String(provider.model),
     };
   }
+
+  // Placer/actor split (latency + token spend): a cheap fast model handles
+  // placement turns when the client asks with role:'placer'; debate defaults
+  // to the actor model. Admin config lives under provider.placer
+  // { model, baseUrl?, apiKey? } and falls back to the main provider for
+  // anything unset, so an unconfigured placer is just the actor model.
+  const placerCfg = (provider?.placer ?? {}) as { model?: unknown; baseUrl?: unknown; apiKey?: unknown };
+  const turnRole = (req.body as { role?: unknown } | null)?.role === 'placer' ? 'placer' : 'actor';
+  const placerModel = typeof placerCfg.model === 'string' && placerCfg.model ? placerCfg.model : null;
+  const activeModel = turnRole === 'placer' && placerModel ? placerModel : (selection?.model ?? DEFAULT_PROVIDER_MODEL);
+  const activeBaseUrl = turnRole === 'placer' && typeof placerCfg.baseUrl === 'string' && placerCfg.baseUrl
+    ? placerCfg.baseUrl
+    : (selection?.baseUrl ?? DEFAULT_PROVIDER_BASE_URL);
+  const activeApiKey = turnRole === 'placer' && typeof placerCfg.apiKey === 'string' && placerCfg.apiKey
+    ? placerCfg.apiKey
+    : ((provider?.apiKey as string) || process.env.PROVIDER_API_KEY || '');
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -1569,9 +1594,9 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
   }
   const opts = {
     mcpServerUrl: config.mcpServerUrl,
-    providerBaseUrl: selection?.baseUrl ?? DEFAULT_PROVIDER_BASE_URL,
-    providerApiKey: (provider?.apiKey as string) || process.env.PROVIDER_API_KEY || '',
-    providerModel: selection?.model ?? DEFAULT_PROVIDER_MODEL,
+    providerBaseUrl: activeBaseUrl,
+    providerApiKey: activeApiKey,
+    providerModel: activeModel,
     userRole: role,
     userId: state.user.id,
     enforcePreview,
@@ -1581,6 +1606,15 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
     // lets set_task_plan land straight in act mode (no self re-gating).
     userJustApproved: false,
   };
+
+  // Latency + token-spend accounting (one summary per request, see
+  // finally). Declared outside the try: try-block lets are invisible to
+  // finally by block scoping.
+  let turnProviderMs = 0;
+  let turnToolMs = 0;
+  let turnPromptTokens = 0;
+  let turnCompletionTokens = 0;
+  let turnIterations = 0;
 
   try {
     // Phase 3 hygiene: gate state is per-request — concurrent users can never
@@ -1616,7 +1650,7 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
     const sysContext =
       [
         `You are the interior assistant of Overlay Companion MCP.`,
-        `Effective model this turn: ${opts.providerModel}.`,
+        `Effective model this turn: ${opts.providerModel} (role: ${turnRole}).`,
         `Draw preconditions are handled for you: mode and display ownership are set server-side before your first overlay call, so go straight to drawing. Current display owner: ${activeActor}.`,
         `ACT-FIRST (non-negotiable): between tool calls write at most ONE short sentence. Never narrate plans, never reason in prose — call the tool. If you need to look first, call see_screen; if you need ids, call list_overlays. Prose is for the final answer only.`,
         `PERSISTENCE (non-negotiable): a multi-step task is complete only when every step is done. NEVER end your turn early to wait for the user unless you genuinely need their input or a page state only they can reach. If blocked, say in one short sentence what you need and stop — do not restate the plan, do not re-ask. When the user reports a result, continue the task without being re-asked.`,
@@ -1768,10 +1802,12 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
 
     iterationLoop: for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
       const turn = iteration;
+      turnIterations = iteration + 1;
       const collected: Array<string> = [];
       let toolCalls: Array<import('./chat.js').ChatToolCall> = [];
 
-      const gen = chat.stream(opts, currentMessages, [...coreToolDefs(), ...extToolDefs]);
+      const iterStats: TurnStats = {};
+      const gen = chat.stream(opts, currentMessages, [...coreToolDefs(), ...extToolDefs], iterStats);
       for await (const chunk of gen) {
         if (chunk.startsWith('{') && chunk.includes('__tool_calls')) {
           try {
@@ -1790,6 +1826,10 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
           res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
         }
       }
+
+      turnProviderMs += iterStats.providerMs ?? 0;
+      turnPromptTokens += iterStats.promptTokens ?? 0;
+      turnCompletionTokens += iterStats.completionTokens ?? 0;
 
       if (toolCalls.length === 0) break;
 
@@ -1831,7 +1871,9 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
 
         let result: string;
         try {
+          const toolT0 = Date.now();
           result = await chat.runTool(opts, tc);
+          turnToolMs += Date.now() - toolT0;
         } catch (err) {
           // A failed tool must reach the model as structured feedback so it can
           // self-correct, never as a dropped connection.
@@ -1887,6 +1929,22 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
     log.error('Chat error:', (err as Error).message);
     res.write(`data: ${JSON.stringify({ error: (err as Error).message })}\n\n`);
   } finally {
+    // Latency + spend summary: one line per request for ops, one SSE event
+    // for the panel meter. Provider ms vs tool ms tells us at a glance
+    // whether the next optimization is model choice or tool path.
+    try {
+      const summary = {
+        role: turnRole,
+        model: opts.providerModel,
+        iterations: turnIterations,
+        providerMs: turnProviderMs,
+        toolMs: turnToolMs,
+        promptTokens: turnPromptTokens,
+        completionTokens: turnCompletionTokens,
+      };
+      log.info(`Chat turn stats: role=${summary.role} model=${summary.model} iters=${summary.iterations} providerMs=${summary.providerMs} toolMs=${summary.toolMs} prompt=${summary.promptTokens} completion=${summary.completionTokens}`);
+      res.write(`data: ${JSON.stringify({ turn_stats: summary })}\n\n`);
+    } catch { /* stats must never break the response */ }
     // Phase 4: reap extension MCP sessions opened for this request.
     await closeExtensionSessions(opts.extensions).catch(() => undefined);
     res.end();
@@ -2242,8 +2300,8 @@ app.post('/api/connections', makeLimitGuard('connections'), requireBetterAuthSes
 // GET /api/connections/:id — one saved connection (viewer relation).
 app.get('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
-  if (!(await requireConnectionRelation(req, res, 'viewer', req.params.id))) return;
-  const row = await libSqlStore.getConnection(state.user.id, req.params.id);
+  if (!(await requireConnectionRelation(req, res, 'viewer', routeParam(req, 'id')))) return;
+  const row = await libSqlStore.getConnection(state.user.id, routeParam(req, 'id'));
   if (!row) {
     res.status(404).json({ error: { code: 'not_found', message: 'Connection not found.' } });
     return;
@@ -2254,8 +2312,8 @@ app.get('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuth
 // PUT /api/connections/:id — update an existing saved connection (operator).
 app.put('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
-  if (!(await requireConnectionRelation(req, res, 'operator', req.params.id))) return;
-  const existing = await libSqlStore.getConnection(state.user.id, req.params.id);
+  if (!(await requireConnectionRelation(req, res, 'operator', routeParam(req, 'id')))) return;
+  const existing = await libSqlStore.getConnection(state.user.id, routeParam(req, 'id'));
   if (!existing) {
     res.status(404).json({ error: { code: 'not_found', message: 'Connection not found.' } });
     return;
@@ -2270,7 +2328,7 @@ app.put('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuth
   const passwordHash = password
     ? await hashPassword(password)
     : (existing.password_hash ?? undefined);
-  const saved = await libSqlStore.upsertConnection(state.user.id, { ...clean, id: req.params.id }, passwordHash);
+  const saved = await libSqlStore.upsertConnection(state.user.id, { ...clean, id: routeParam(req, 'id') }, passwordHash);
   await libSqlStore.appendAudit({
     action: 'connection.updated',
     userId: state.user.id,
@@ -2284,21 +2342,21 @@ app.put('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuth
 // DELETE /api/connections/:id — remove a saved connection (owner only).
 app.delete('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
-  if (!(await requireConnectionRelation(req, res, 'owner', req.params.id))) return;
-  const deleted = await libSqlStore.deleteConnection(state.user.id, req.params.id);
+  if (!(await requireConnectionRelation(req, res, 'owner', routeParam(req, 'id')))) return;
+  const deleted = await libSqlStore.deleteConnection(state.user.id, routeParam(req, 'id'));
   if (!deleted) {
     res.status(404).json({ error: { code: 'not_found', message: 'Connection not found.' } });
     return;
   }
   // OpenFGA (D-017): drop the connection's tuples so deleted objects can't be
   // re-checked against stale grants.
-  await openfgaStore.deleteTuplesForConnection(req.params.id);
+  await openfgaStore.deleteTuplesForConnection(routeParam(req, 'id'));
   await libSqlStore.appendAudit({
     action: 'connection.deleted',
     userId: state.user.id,
     actor: 'user',
     ipAddress: clientIp(req),
-    detail: { id: req.params.id },
+    detail: { id: routeParam(req, 'id') },
   });
   res.json({ ok: true });
 }) as RequestHandler);
@@ -2307,13 +2365,13 @@ app.delete('/api/connections/:id', makeLimitGuard('connections'), requireBetterA
 // timestamp; clients cannot forge last_connected). Operator relation (D-017).
 app.post('/api/connections/:id/touch', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
-  if (!(await requireConnectionRelation(req, res, 'operator', req.params.id))) return;
-  const row = await libSqlStore.getConnection(state.user.id, req.params.id);
+  if (!(await requireConnectionRelation(req, res, 'operator', routeParam(req, 'id')))) return;
+  const row = await libSqlStore.getConnection(state.user.id, routeParam(req, 'id'));
   if (!row) {
     res.status(404).json({ error: { code: 'not_found', message: 'Connection not found.' } });
     return;
   }
-  await libSqlStore.touchLastConnected(state.user.id, req.params.id);
+  await libSqlStore.touchLastConnected(state.user.id, routeParam(req, 'id'));
   res.json({ ok: true });
 }) as RequestHandler);
 
@@ -2321,8 +2379,8 @@ app.post('/api/connections/:id/touch', makeLimitGuard('connections'), requireBet
 // Operator relation (D-017).
 app.post('/api/connections/:id/test', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
-  if (!(await requireConnectionRelation(req, res, 'operator', req.params.id))) return;
-  const row = await libSqlStore.getConnection(state.user.id, req.params.id);
+  if (!(await requireConnectionRelation(req, res, 'operator', routeParam(req, 'id')))) return;
+  const row = await libSqlStore.getConnection(state.user.id, routeParam(req, 'id'));
   if (!row) {
     res.status(404).json({ error: { code: 'not_found', message: 'Connection not found.' } });
     return;
@@ -2545,20 +2603,23 @@ const mcpProxyOptions: ProxyOptions = {
   changeOrigin: true,
   // No pathRewrite: forward /mcp verbatim (the C# server maps MCP at both
   // / and /mcp; verbatim keeps proxy logs aligned with upstream paths).
-  onError: (err, _req, res) => {
-    log.error('MCP server proxy error:', (err as Error).message);
-    (res as Response).status(503).json({
-      error: 'MCP server unavailable',
-      message: 'The C# MCP server is not responding. It may not be running or configured.',
-    });
-  },
-  onProxyReq: (proxyReq, req) => {
-    log.debug(`Proxying ${req.method} ${req.url} to MCP server`);
-    if (req.user) {
-      // Session users carry `id`; legacy Bearer-token users carry `sub`.
-      proxyReq.setHeader('X-User-Id', req.user.sub || req.user.id || 'unknown');
-      proxyReq.setHeader('X-User-Roles', (req.user.roles || []).join(','));
-    }
+  on: {
+    error: (err, _req, res) => {
+      log.error('MCP server proxy error:', (err as Error).message);
+      (res as Response).status(503).json({
+        error: 'MCP server unavailable',
+        message: 'The C# MCP server is not responding. It may not be running or configured.',
+      });
+    },
+    proxyReq: (proxyReq, req) => {
+      log.debug(`Proxying ${req.method} ${req.url} to MCP server`);
+      const u = (req as unknown as { user?: { sub?: string; id?: string; roles?: string[] } }).user;
+      if (u) {
+        // Session users carry `id`; legacy Bearer-token users carry `sub`.
+        proxyReq.setHeader('X-User-Id', u.sub || u.id || 'unknown');
+        proxyReq.setHeader('X-User-Roles', (u.roles || []).join(','));
+      }
+    },
   },
 };
 
@@ -2635,12 +2696,13 @@ const kasmVncProxy = createProxyMiddleware({
   // lowercases all header names via Node's setHeader(), but KasmVNC's websockify
   // requires uppercase `Host` — so we build the upstream request manually.
   xfwd: true,
-  onProxyReq: (proxyReq, req) => {
-    const target = (req as unknown as { __kasmvncTarget?: KasmVncResolvedTarget }).__kasmvncTarget;
-    const auth = kasmvncBasicAuth(target);
-    if (auth) proxyReq.setHeader('Authorization', auth);
-  },
-  onProxyReqWs: (proxyReq, req) => {
+  on: {
+    proxyReq: (proxyReq, req) => {
+      const target = (req as unknown as { __kasmvncTarget?: KasmVncResolvedTarget }).__kasmvncTarget;
+      const auth = kasmvncBasicAuth(target);
+      if (auth) proxyReq.setHeader('Authorization', auth);
+    },
+    proxyReqWs: (proxyReq, req) => {
     const target = (req as unknown as { __kasmvncTarget?: KasmVncResolvedTarget }).__kasmvncTarget;
     const auth = kasmvncBasicAuth(target);
     if (auth) proxyReq.setHeader('Authorization', auth);
@@ -2655,27 +2717,28 @@ const kasmVncProxy = createProxyMiddleware({
       if (!proxyReq.getHeader('sec-websocket-version')) proxyReq.setHeader('Sec-WebSocket-Version', '13');
     }
   },
-  onProxyRes: (proxyRes, req) => {
-    // Stamp the active target id so the later /websockify upgrade can be routed
-    // back to the same allowlisted target.
-    const id = vncTargetIdFromUrl((req as { originalUrl?: string }).originalUrl || req.url || '');
-    if (!id) return;
-    const cookie = `${KASMVNC_TARGET_COOKIE}=${encodeURIComponent(id)}; Path=/; SameSite=Lax; Max-Age=300`;
-    const existing = proxyRes.headers['set-cookie'];
-    proxyRes.headers['set-cookie'] = existing ? (Array.isArray(existing) ? existing : [existing]).concat(cookie) : [cookie];
-  },
-  onError: (err, _req, res) => {
-    log.error('KasmVNC proxy error:', (err as Error).message);
-    // For HTTP errors `res` is an Express Response; for WebSocket-upgrade
-    // errors it is the raw socket. Only an Express Response has `.status`.
-    const r = res as unknown as Response & { destroy?: () => void };
-    if (r && typeof (r as Response).status === 'function') {
-      if (!(r as Response).headersSent) {
-        (r as Response).status(502).json({ error: 'kasmvnc_unavailable', message: 'KasmVNC target is not reachable.' });
+    proxyRes: (proxyRes, req) => {
+      // Stamp the active target id so the later /websockify upgrade can be routed
+      // back to the same allowlisted target.
+      const id = vncTargetIdFromUrl((req as unknown as { originalUrl?: string }).originalUrl || req.url || '');
+      if (!id) return;
+      const cookie = `${KASMVNC_TARGET_COOKIE}=${encodeURIComponent(id)}; Path=/; SameSite=Lax; Max-Age=300`;
+      const existing = proxyRes.headers['set-cookie'];
+      proxyRes.headers['set-cookie'] = existing ? (Array.isArray(existing) ? existing : [existing]).concat(cookie) : [cookie];
+    },
+    error: (err, _req, res) => {
+      log.error('KasmVNC proxy error:', (err as Error).message);
+      // For HTTP errors `res` is an Express Response; for WebSocket-upgrade
+      // errors it is the raw socket. Only an Express Response has `.status`.
+      const r = res as unknown as Response & { destroy?: () => void };
+      if (r && typeof (r as Response).status === 'function') {
+        if (!(r as Response).headersSent) {
+          (r as Response).status(502).json({ error: 'kasmvnc_unavailable', message: 'KasmVNC target is not reachable.' });
+        }
+      } else if (r && typeof r.destroy === 'function') {
+        r.destroy();
       }
-    } else if (r && typeof r.destroy === 'function') {
-      r.destroy();
-    }
+    },
   },
 });
 
@@ -2744,7 +2807,9 @@ server.on('upgrade', (req, socket, head) => {
   // through; /vnc/<id>/... loses its prefix so KasmVNC sees /websockify etc.
   const upstreamPath = url.startsWith('/websockify')
     ? url
-    : ((/^(\/vnc)?\/[^/]+(\/.*)?$/.exec(url)?.[2]) || '/');
+    : (
+      // eslint-disable-next-line security/detect-unsafe-regex -- bounded path prefix (no nested quantifiers over the same class), no user-controlled backtracking risk
+      (/^(\/vnc)?\/[^/]+(\/.*)?$/.exec(url)?.[2]) || '/');
 
   const auth = kasmvncBasicAuth(target);
   const wsKey = (req.headers['sec-websocket-key'] as string) || crypto.randomBytes(16).toString('base64');
@@ -2889,7 +2954,7 @@ app.post(
 
 // Protocol defaults endpoint
 app.get('/api/protocol-defaults/:protocol', (req: Request, res: Response) => {
-  const { protocol } = req.params;
+  const protocol = routeParam(req, 'protocol');
   const defaults = connectionManager.getProtocolDefaults(protocol);
 
   if (Object.keys(defaults).length === 0) {
@@ -3060,8 +3125,8 @@ const spaLimiter = rateLimit({
   },
 });
 
-// Catch-all route for SPA
-app.get('*', spaLimiter, ((req: Request, res: Response) => {
+// Catch-all route for SPA (Express 5: bare `*` is invalid; use a named splat)
+app.get('/*splat', spaLimiter, ((req: Request, res: Response) => {
   res.sendFile(path.join(__dirname, '../public/index.html'));
 }) as RequestHandler);
 

@@ -21,18 +21,19 @@ config:
   adminEmail: ""
   passkeyRpId: ""
 
-# SurrealDB (the only database, §9). Enabled by default; set enabled=false to
-# use an external instance and point config at it via an existing Secret.
-surrealdb:
-  enabled: true
-  image: surrealdb/surrealdb:v2.2.1
-  namespace: overlay
-  database: companion
-  username: root
-  password: root # pragma: allowlist secret (dev default; override in production)
-  storageClass: ""
-  # Size for the PVC ("" = use the default storage class / no request).
-  size: 1Gi
+# libSQL (the engine behind Turso, §9). The only database. Embedded local file
+# by default (PVC at /data); point url at Turso Cloud (libsql://…) or a
+# self-hosted libsql-server for a decoupled backend (then set persistence
+# enabled=false and no PVC is created).
+libsql:
+  url: "file:/data/companion.db"
+  # Token for Turso Cloud / remote libsql-server. Empty for the embedded file.
+  authToken: ""
+  persistence:
+    enabled: true
+    storageClass: ""
+    # Size for the PVC ("" = use the default storage class / no request).
+    size: 1Gi
 
 # OpenFGA (fine-grained authorization, D-017). Optional; disabled by default.
 # When enabled, the app provisions the store + model and enforces

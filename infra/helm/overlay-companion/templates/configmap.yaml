@@ -10,9 +10,4 @@ data:
   BETTER_AUTH_TRUSTED_ORIGINS: {{ .Values.config.trustedOrigins | quote }}
   BETTER_AUTH_PASSKEY_RP_ID: {{ .Values.config.passkeyRpId | quote }}
   ADMIN_EMAIL: {{ .Values.config.adminEmail | quote }}
-  SURREALDB_NAMESPACE: {{ .Values.surrealdb.namespace | quote }}
-  SURREALDB_DATABASE: {{ .Values.surrealdb.database | quote }}
-  SURREALDB_USERNAME: {{ .Values.surrealdb.username | quote }}
-  {{- if .Values.surrealdb.enabled }}
-  SURREALDB_PASSWORD: {{ .Values.surrealdb.password | quote }}
-  {{- end }}
+  LIBSQL_URL: {{ .Values.libsql.url | quote }}

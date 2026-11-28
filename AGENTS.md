@@ -48,13 +48,13 @@ surface.
 
 - OWASP Top 10 baseline. Rate-limit auth endpoints. Sign-ups locked by default.
 - Delete-account is a feature. Passkeys/TOTP/backup codes via Better Auth plugins.
-- Required scanners: Trivy (container), OpenGrep (SAST), Gitleaks (secrets via
+- Required scanners: Trivy (container), OpenGrep (SAST), Betterleaks (secrets via
   pre-commit). Scanners fix problems they find while working; they never hunt.
-- Never commit API keys. The only secret gate is gitleaks in pre-commit.
+- Never commit API keys. The only secret gate is betterleaks in pre-commit.
 
 ## CI/CD (§9, §29)
 
-- Pre-commit (incl. Gitleaks + Codespell) is the gate; CI/CD runs
+- Pre-commit (incl. Betterleaks + Codespell) is the gate; CI/CD runs
   `pre-commit run --all-files`.
 - OpenGrep is the SAST job. Trivy scans containers. Playwright (FireFox) tests run in CI.
 - Renovate is on. CalVer (`YYYY.MM.DD.N`).

@@ -271,7 +271,9 @@ def test_comprehensive_workflow():
                         overlay_ids.append(overlay_id)
                         print(f"   ✅ {config['color']} overlay drawn: {overlay_id}")
                     else:
-                        print(f"   ❌ {config['color']} overlay failed to parse content")
+                        print(
+                            f"   ❌ {config['color']} overlay failed to parse content"
+                        )
                         return False
                 else:
                     print(f"   ❌ {config['color']} overlay failed to parse response")

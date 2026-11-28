@@ -14,7 +14,7 @@ outside the Node server.
 
 - **MCP** = agent-to-TOOLS. We already speak it (the C# MCP server + the
   Node chat loop's `/mcp` client + Phase 4 extension servers).
-- **A2A** (a2aproject, Linux Foundation) = agent-to-AGENT. Official SDKs:
+- **A2A** (a2a-project, Linux Foundation) = agent-to-AGENT. Official SDKs:
   `a2a-js` (TS), `a2a-dotnet` (C#), `a2a-go` (Go), plus Python/Java/Rust.
   Language-agnostic wire protocol (agent cards, messaging, tasks, streaming).
 - No single *framework* spans C# + TS + Go. Framework survey (June–Aug 2026):

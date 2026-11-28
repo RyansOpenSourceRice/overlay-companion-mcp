@@ -8,47 +8,38 @@
 repos:
   # Python formatting and linting
   - repo: https://github.com/psf/black
-    rev: 23.12.1
+    rev: 26.10.1
     hooks:
       - id: black
         language_version: python3
         files: \.py$
 
   - repo: https://github.com/pycqa/isort
-    rev: 5.13.2
+    rev: 9.0.2
     hooks:
       - id: isort
         files: \.py$
         args: ["--profile", "black"]
 
   - repo: https://github.com/pycqa/flake8
-    rev: 7.0.0
+    rev: 7.5.0
     hooks:
       - id: flake8
         files: \.py$
         args: ["--max-line-length=88", "--extend-ignore=E203,W503"]
 
-  # Gitleaks secret scanning (per Ryan's owned-repo standards §29: gitleaks via
+  # Betterleaks secret scanning (per Ryan's owned-repo standards §29: betterleaks via
   # pre-commit is the single gate for secret detection; no parallel CI/CD-only
-  # gitleaks step). Auto-installs gitleaks if missing.
-  - repo: local
+  # step). Drop-in successor to gitleaks by the original author; reads existing
+  # .gitleaks.toml natively. Rev kept current by Renovate (pre-commit manager).
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: v1.10.1
     hooks:
-      - id: gitleaks
-        name: gitleaks (secret detection)
-        # Install the gitleaks binary release rather than `go install`, because
-        # the upstream module path moved (zricethezav → gitleaks org) and
-        # `go install github.com/gitleaks/gitleaks/v8@latest` fails with a
-        # module-path conflict. The binary release is the supported install
-        # path and keeps the §29 single secret gate working.
-        entry: >-
-          bash -c 'command -v gitleaks >/dev/null 2>&1 || { echo "Installing gitleaks..."; (command -v brew >/dev/null 2>&1 && brew install gitleaks) || { VERSION=8.30.1; curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tgz && tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks && chmod +x /tmp/gitleaks && sudo mv /tmp/gitleaks /usr/local/bin/gitleaks || echo "WARNING: gitleaks not installed; skipping secret scan. Install: https://github.com/gitleaks/gitleaks/releases"; }; }; gitleaks protect --staged --redact --verbose'
-        language: system
-        pass_filenames: false
-        stages: [pre-commit]
+      - id: betterleaks
 
   # General file checks
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
+    rev: v6.0.0
     hooks:
       - id: trailing-whitespace
         exclude: \.md$
@@ -79,6 +70,13 @@ repos:
         entry: bash -c 'command -v dotnet >/dev/null 2>&1 || { echo "dotnet not found, skipping"; exit 0; }; cd src && dotnet format --verbosity minimal'
         language: system
         files: \.(cs|csproj)$
+        pass_filenames: false
+
+      - id: gofmt-check
+        name: gofmt (Go formatting check)
+        entry: bash -c 'command -v gofmt >/dev/null 2>&1 || { echo "gofmt not found, skipping"; exit 0; }; out=$(gofmt -l backend/); if [ -n "$out" ]; then echo "Unformatted Go files:"; echo "$out"; exit 1; fi'
+        language: system
+        files: ^backend/.*\.go$
         pass_filenames: false
 
       # AppImage and build validation
@@ -120,7 +118,7 @@ repos:
 
   # Markdown linting
   - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: v0.38.0
+    rev: v0.50.1
     hooks:
       - id: markdownlint
         files: \.md$
@@ -145,7 +143,10 @@ repos:
         # Scan both .js and .ts — the web layer is TypeScript (per the locked
         # architecture decision). The previous .js-only pattern found no files
         # and failed with "No files matching the pattern".
-        entry: bash -c 'cd infra/server && npm list eslint-plugin-security >/dev/null 2>&1 || npm install --no-save eslint@8 eslint-plugin-security; npx eslint --ext .js,.ts --config .eslintrc-security.json . --ignore-pattern dist/ --ignore-pattern public/ --ignore-pattern node_modules/'
+        # The repo's own eslint is v10+ (flat config only), but the security
+        # gate config is eslintrc format — so this hook runs an isolated
+        # eslint@8 (side prefix, cached across runs) instead of the repo's.
+        entry: bash -c 'ESLINT_PKG_DIR=/tmp/oc-eslint8-security; { [ -x "$ESLINT_PKG_DIR/node_modules/.bin/eslint" ] || npm install --prefix "$ESLINT_PKG_DIR" --no-save eslint@8 eslint-plugin-security; } && cd infra/server && "$ESLINT_PKG_DIR/node_modules/.bin/eslint" --resolve-plugins-relative-to "$ESLINT_PKG_DIR" --ext .js,.ts --config .eslintrc-security.json . --ignore-pattern dist/ --ignore-pattern public/ --ignore-pattern node_modules/'
         language: system
         files: \.(js|ts)$
         pass_filenames: false
@@ -157,16 +158,9 @@ repos:
         files: \.(js|ts|cs)$
         pass_filenames: false
 
-  # Security scanning
-  - repo: https://github.com/Yelp/detect-secrets
-    rev: v1.4.0
-    hooks:
-      - id: detect-secrets
-        exclude: \.lock$|\.min\.js$|\.min\.css$
-
   # Git commit message linting
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v3.0.0
+    rev: v4.5.0
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]

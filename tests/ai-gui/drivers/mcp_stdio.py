@@ -99,12 +99,12 @@ class McpStdioClient:
             return {
                 "result": {
                     "protocolVersion": result.protocolVersion,
-                    "capabilities": result.capabilities.model_dump()
-                    if result.capabilities
-                    else {},
-                    "serverInfo": result.serverInfo.model_dump()
-                    if result.serverInfo
-                    else {},
+                    "capabilities": (
+                        result.capabilities.model_dump() if result.capabilities else {}
+                    ),
+                    "serverInfo": (
+                        result.serverInfo.model_dump() if result.serverInfo else {}
+                    ),
                 }
             }
 
@@ -208,12 +208,12 @@ class McpStdioClientSimple:
             return {
                 "result": {
                     "protocolVersion": result.protocolVersion,
-                    "capabilities": result.capabilities.model_dump()
-                    if result.capabilities
-                    else {},
-                    "serverInfo": result.serverInfo.model_dump()
-                    if result.serverInfo
-                    else {},
+                    "capabilities": (
+                        result.capabilities.model_dump() if result.capabilities else {}
+                    ),
+                    "serverInfo": (
+                        result.serverInfo.model_dump() if result.serverInfo else {}
+                    ),
                 }
             }
 

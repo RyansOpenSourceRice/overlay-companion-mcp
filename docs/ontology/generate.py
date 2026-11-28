@@ -972,7 +972,9 @@ add_uri("Project", "hasSession", "Session-001-ontology-setup")
 # stepwise guidance, sleep indicators, context compaction, display truth.
 # --------------------------------------------------------------------------
 typed(
-    "Milestone-Phase5", "Milestone", "Phase 5 — interaction quality",
+    "Milestone-Phase5",
+    "Milestone",
+    "Phase 5 — interaction quality",
     milestoneName="Phase 5 — interaction quality",
     milestoneOrder=5,
     status="shipped",
@@ -982,57 +984,93 @@ typed(
 )
 
 # QualityRules (policies the system enforces)
-typed("QR-MarkingOpacity", "QualityRule", "Marking opacity policy",
-      description="Marks stay translucent: maxSingularOpacity (default 40%) "
-      "caps any single marking; overlapping highlights compose pairwise "
-      "1-(1-a)(1-b) capped at maxOverallOpacity (default 75%). Enforced "
-      "server-side at draw time; reduced or refused with a plain-language "
-      "explanation.",
-      status="active")
-typed("QR-DisplayTruth", "QualityRule", "Display truth source",
-      description="The screen mirror's reported resolution is the ONLY "
-      "coordinate space. Draws landing outside the real display are rescaled "
-      "from the known phantom layout (1920x1080) into true space when that "
-      "yields in-bounds geometry; system context states the truth "
-      "unarguably.",
-      status="active")
-typed("QR-StepwiseOneMarking", "QualityRule", "Stepwise single-marking invariant",
-      description="In 1-at-a-time guidance the server auto-removes the "
-      "previous step's marking as each new one commits; the outgoing marking "
-      "is exempt from marking-limit counting while being replaced.",
-      status="active")
-typed("QR-AntiLazyPersistence", "QualityRule", "Task persistence",
-      description="A multi-step task is complete only when its checklist is "
-      "complete; the assistant never ends a turn waiting for the user unless "
-      "input is genuinely required. Auto-sleep is purely mouse-idle based "
-      "(waste prevention), never checklist-gated, and mouse movement always "
-      "disengages it.",
-      status="active")
-typed("QR-AIApprovalGate", "QualityRule", "AI preference changes need approval",
-      description="Every setting is configurable via GUI and AI chat; AI "
-      "changes to opacity caps land as pending approvals the user confirms "
-      "in the panel (Approve/Deny chip). Marking limits remain tighten-only "
-      "for the AI.",
-      status="active")
-typed("QR-ContextCompaction", "QualityRule", "Rolling context compaction",
-      description="Past a 24k-char budget beyond the last 8 turns, older "
-      "messages collapse into a deterministic extractive digest (role, gist, "
-      "tools used); the panel shows a context meter.",
-      status="active")
+typed(
+    "QR-MarkingOpacity",
+    "QualityRule",
+    "Marking opacity policy",
+    description="Marks stay translucent: maxSingularOpacity (default 40%) "
+    "caps any single marking; overlapping highlights compose pairwise "
+    "1-(1-a)(1-b) capped at maxOverallOpacity (default 75%). Enforced "
+    "server-side at draw time; reduced or refused with a plain-language "
+    "explanation.",
+    status="active",
+)
+typed(
+    "QR-DisplayTruth",
+    "QualityRule",
+    "Display truth source",
+    description="The screen mirror's reported resolution is the ONLY "
+    "coordinate space. Draws landing outside the real display are rescaled "
+    "from the known phantom layout (1920x1080) into true space when that "
+    "yields in-bounds geometry; system context states the truth "
+    "unarguably.",
+    status="active",
+)
+typed(
+    "QR-StepwiseOneMarking",
+    "QualityRule",
+    "Stepwise single-marking invariant",
+    description="In 1-at-a-time guidance the server auto-removes the "
+    "previous step's marking as each new one commits; the outgoing marking "
+    "is exempt from marking-limit counting while being replaced.",
+    status="active",
+)
+typed(
+    "QR-AntiLazyPersistence",
+    "QualityRule",
+    "Task persistence",
+    description="A multi-step task is complete only when its checklist is "
+    "complete; the assistant never ends a turn waiting for the user unless "
+    "input is genuinely required. Auto-sleep is purely mouse-idle based "
+    "(waste prevention), never checklist-gated, and mouse movement always "
+    "disengages it.",
+    status="active",
+)
+typed(
+    "QR-AIApprovalGate",
+    "QualityRule",
+    "AI preference changes need approval",
+    description="Every setting is configurable via GUI and AI chat; AI "
+    "changes to opacity caps land as pending approvals the user confirms "
+    "in the panel (Approve/Deny chip). Marking limits remain tighten-only "
+    "for the AI.",
+    status="active",
+)
+typed(
+    "QR-ContextCompaction",
+    "QualityRule",
+    "Rolling context compaction",
+    description="Past a 24k-char budget beyond the last 8 turns, older "
+    "messages collapse into a deterministic extractive digest (role, gist, "
+    "tools used); the panel shows a context meter.",
+    status="active",
+)
 
 # Tools
-typed("Tool-SetTaskPlan", "Tool", "set_task_plan",
-      toolName="set_task_plan",
-      toolDescription="Write the Plan-mode checklist (max 12 steps); the "
-      "panel pauses for the user's Go before Act mode starts.")
-typed("Tool-UpdateTaskStep", "Tool", "update_task_step",
-      toolName="update_task_step",
-      toolDescription="Fluid checklist updates: pending/in_progress/done/"
-      "skipped/blocked — out-of-order and skipped steps are first-class.")
-typed("Tool-SetStepMode", "Tool", "set_step_mode",
-      toolName="set_step_mode",
-      toolDescription="Arms stepwise auto-clear: each committed marking "
-      "removes the previous step's marking automatically.")
+typed(
+    "Tool-SetTaskPlan",
+    "Tool",
+    "set_task_plan",
+    toolName="set_task_plan",
+    toolDescription="Write the Plan-mode checklist (max 12 steps); the "
+    "panel pauses for the user's Go before Act mode starts.",
+)
+typed(
+    "Tool-UpdateTaskStep",
+    "Tool",
+    "update_task_step",
+    toolName="update_task_step",
+    toolDescription="Fluid checklist updates: pending/in_progress/done/"
+    "skipped/blocked — out-of-order and skipped steps are first-class.",
+)
+typed(
+    "Tool-SetStepMode",
+    "Tool",
+    "set_step_mode",
+    toolName="set_step_mode",
+    toolDescription="Arms stepwise auto-clear: each committed marking "
+    "removes the previous step's marking automatically.",
+)
 
 add_uri("Project", "hasQualityRule", "QR-MarkingOpacity")
 add_uri("Project", "hasQualityRule", "QR-DisplayTruth")
@@ -1052,40 +1090,59 @@ add_uri("QR-AntiLazyPersistence", "relatesTo", "Milestone-Phase5")
 # Phase 6 (feedback 2026-08-30): compaction at adjustable scale, attention
 # hygiene (silent donut, settled dots), auto-continue, letterbox truth,
 # category-honest stepwise limits.
-typed("Milestone-Phase6", "Milestone", "Phase 6 — scale & attention",
-      milestoneName="Phase 6 — scale & attention",
-      milestoneOrder=6,
-      description="Feedback round 2026-08-30: adjustable model-aware "
-      "compaction budget, donut context meter, thinking-dots lifecycle, "
-      "auto-continue on VM activity, letterbox content bounds, "
-      "category-honest stepwise limit exemption.",
-      status="active")
-typed("QR-AdjustableContextBudget", "QualityRule",
-      "Model-aware adjustable context budget",
-      description="Per-user contextBudgetChars (default 48k chars, range "
-      "4k-100M) via GUI AND AI-with-approval; the effective budget is "
-      "clamped by the active model's real context window from the "
-      "OpenAI-spec /v1/models listing (Ollama /api/show fallback) so a "
-      "smaller GPU limit always wins.",
-      status="active")
-typed("QR-AttentionHygiene", "QualityRule", "Attention hygiene",
-      description="The context meter is a silent donut (numbers on hover "
-      "only); streamed reasoning is three dots owned by the stream and "
-      "settles to a static marker when the stream ends; exactly one live "
-      "dots element can exist.",
-      status="active")
-typed("QR-AutoContinue", "QualityRule", "Auto-continue on VM activity",
-      description="When a turn ends mid-checklist, real VM input (mouse "
-      "move, click, key - extensible kinds) auto-continues the assistant "
-      "with a synthetic continuation; the user almost never types. System "
-      "policy forbids asking the user to say continue.",
-      status="active")
-typed("QR-LetterboxTruth", "QualityRule", "Letterbox content bounds",
-      description="The page-side capture scans for uniform black bars and "
-      "reports the visible app area (contentBounds in display coords); the "
-      "gate refuses draws centered on the margins with a plain-language "
-      "re-aim message and system context names the visible area.",
-      status="active")
+typed(
+    "Milestone-Phase6",
+    "Milestone",
+    "Phase 6 — scale & attention",
+    milestoneName="Phase 6 — scale & attention",
+    milestoneOrder=6,
+    description="Feedback round 2026-08-30: adjustable model-aware "
+    "compaction budget, donut context meter, thinking-dots lifecycle, "
+    "auto-continue on VM activity, letterbox content bounds, "
+    "category-honest stepwise limit exemption.",
+    status="active",
+)
+typed(
+    "QR-AdjustableContextBudget",
+    "QualityRule",
+    "Model-aware adjustable context budget",
+    description="Per-user contextBudgetChars (default 48k chars, range "
+    "4k-100M) via GUI AND AI-with-approval; the effective budget is "
+    "clamped by the active model's real context window from the "
+    "OpenAI-spec /v1/models listing (Ollama /api/show fallback) so a "
+    "smaller GPU limit always wins.",
+    status="active",
+)
+typed(
+    "QR-AttentionHygiene",
+    "QualityRule",
+    "Attention hygiene",
+    description="The context meter is a silent donut (numbers on hover "
+    "only); streamed reasoning is three dots owned by the stream and "
+    "settles to a static marker when the stream ends; exactly one live "
+    "dots element can exist.",
+    status="active",
+)
+typed(
+    "QR-AutoContinue",
+    "QualityRule",
+    "Auto-continue on VM activity",
+    description="When a turn ends mid-checklist, real VM input (mouse "
+    "move, click, key - extensible kinds) auto-continues the assistant "
+    "with a synthetic continuation; the user almost never types. System "
+    "policy forbids asking the user to say continue.",
+    status="active",
+)
+typed(
+    "QR-LetterboxTruth",
+    "QualityRule",
+    "Letterbox content bounds",
+    description="The page-side capture scans for uniform black bars and "
+    "reports the visible app area (contentBounds in display coords); the "
+    "gate refuses draws centered on the margins with a plain-language "
+    "re-aim message and system context names the visible area.",
+    status="active",
+)
 add_uri("Project", "hasQualityRule", "QR-AdjustableContextBudget")
 add_uri("Project", "hasQualityRule", "QR-AttentionHygiene")
 add_uri("Project", "hasQualityRule", "QR-AutoContinue")

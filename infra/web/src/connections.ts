@@ -2,7 +2,7 @@
  * Connections client for the Overlay Companion MCP web UI.
  *
  * Talks to the management server's /api/connections endpoints. Connections are
- * stored server-side in SurrealDB (metadata + Argon2id password hash). The
+ * stored server-side in libSQL (metadata + Argon2id password hash). The
  * plaintext password is never stored or returned by the server; it lives only
  * transiently in sessionStorage, keyed by connection id, and is merged into
  * the connection object at connect time for the live VM handshake.

@@ -8,7 +8,7 @@ namespace OverlayCompanion.Tests.Playwright;
 /// Covers: navigating to Settings, the "HTTPS &amp; Certificates" card,
 /// changing terminator/mode via the GUI, generating a self-signed cert
 /// (permission-gated), and seeing status reflected. Requires LOCAL_AUTH_ENABLED
-/// =true, SIGNUP_ALLOWED=true and reachable SurrealDB.
+/// =true, SIGNUP_ALLOWED=true and reachable libSQL database.
 /// </summary>
 [TestClass]
 public class TlsSettingsTests : PlaywrightWebTestBase

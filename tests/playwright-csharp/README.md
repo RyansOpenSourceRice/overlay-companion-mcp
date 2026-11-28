@@ -12,7 +12,7 @@ suite. C# is the implementation language (preferences §9). The tested engine is
   and logout.
 - `ConnectionFlowTests` — the full "configure a VM connection" flow through the
   real UI: Add Connection modal, card rendering, **reload + persistence**
-  (server-side in SurrealDB), edit, delete, and the Test Connection button.
+  (server-side in libSQL), edit, delete, and the Test Connection button.
 - `TlsSettingsTests` — the HTTPS & Certificates admin flow (§7): the Settings
   card renders, generating a self-signed cert through the GUI updates status,
   and the terminator/mode controls are present.
@@ -35,7 +35,7 @@ is the CI test job for the web layer.
 ## Running locally
 
 1. Boot the stack with local auth enabled: `cd infra && podman-compose up`
-   (`LOCAL_AUTH_ENABLED=true`, `SIGNUP_ALLOWED=true`), so SurrealDB persistence
+   (`LOCAL_AUTH_ENABLED=true`, `SIGNUP_ALLOWED=true`), so libSQL persistence
    and local auth are real.
 2. Install the pinned FireFox browser revision:
    ```bash
@@ -50,8 +50,8 @@ is the CI test job for the web layer.
 
 ## CI
 
-`.github/workflows/playwright-tests.yml` boots the web + C# MCP servers and a
-SurrealDB container, installs the FireFox revision, and runs the suite against
+`.github/workflows/playwright-tests.yml` boots the web + C# MCP servers with an
+embedded libSQL file, installs the FireFox revision, and runs the suite against
 `http://localhost:8080`. On the shared GitHub runner it opts into a graceful skip
 (`PLAYWRIGHT_PROVISION_MODE=skip`); a self-hosted/local runner leaves that unset
 so the suite **fails hard** on provisioning problems rather than silently
