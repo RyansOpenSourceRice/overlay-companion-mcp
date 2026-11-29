@@ -1,0 +1,24 @@
+# This CITATION.cff file was generated with reference to the
+# Citation File Format schema guide:
+# https://github.com/citation-file-format/citation-file-format
+# (schema cff-version 1.2.0). No DOI: this project is not published
+# through a research institution.
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Overlay Companion MCP"
+version: 2026.11.29.1
+date-released: 2026-11-29
+authors:
+  - family-names: Glascock
+    given-names: Ryan
+license: Apache-2.0
+repository-code: "https://github.com/RyansOpenSourceRice/overlay-companion-mcp"
+abstract: "Connect an AI assistant to a computer desktop (local or virtual machine) over MCP: screen annotations and overlays, screenshots, mouse and keyboard control, and clipboard access."
+keywords:
+  - "model-context-protocol"
+  - "mcp"
+  - "screen-annotation"
+  - "overlay"
+  - "desktop-automation"
+  - "kasmvnc"
