@@ -47,6 +47,13 @@ All notable changes to Overlay Companion MCP are documented here. Format follows
   and PUT preserves a secret that arrives back as the `<redacted>` placeholder.
 
 ### Changed
+- **License: GPL-3.0-or-later → Apache-2.0.** Sole-copyright-holder
+  relicense; no external contributors, no GPL-family dependencies in any
+  stack (Go/npm/NuGet/Cargo scanned — only MPL-2.0 `golang-lru` deep in
+  the SQLite driver tree, which coexists with Apache-2.0). Applies going
+  forward; already-published releases remain GPL-3.0-or-later for those
+  copies. `LICENSE`, README, Rust crate metadata, and the server
+  `package.json` (which incorrectly said MIT) updated.
 - **Dark mode now covers the whole app.** `main.css` `:root` palette maps to
   `var(--oc-*)` tokens (previously a hardcoded light palette overrode the theme
   tokens, so only the login/chat themed).

@@ -19,7 +19,7 @@
     "ai-assistant"
   ],
   "author": "Overlay Companion MCP",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "dependencies": {
     "@better-auth/passkey": "^1.7.1",
     "@libsql/client": "^0.18.0",

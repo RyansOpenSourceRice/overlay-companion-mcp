@@ -8,6 +8,13 @@ rdflib validate+sort, SHACL), not by hand-editing the `.ttl`.
 
 ## Decisions to record
 
+- **License GPL-3.0-or-later → Apache-2.0.** Sole-copyright-holder
+  relicense (no external contributors; no GPL-family deps in Go/npm/NuGet/
+  Cargo — only MPL-2.0 `golang-lru` under the SQLite driver, compatible).
+  Forward-only: published releases stay GPL for those copies. Touched:
+  `LICENSE`, `README.md`, `apps/clipboard-bridge-rust/Cargo.toml`,
+  `infra/server/package.json` (was incorrectly `MIT`).
+
 - **D-003 (SurrealDB is the only database) → superseded.** libSQL (Turso
   engine) is the only database: embedded `file:/data/companion.db` default,
   `LIBSQL_URL` for Turso Cloud / self-hosted `libsql-server`. Removed:
@@ -45,7 +52,7 @@ rdflib validate+sort, SHACL), not by hand-editing the `.ttl`.
 - **Express 4 → 5:** wildcard routes migrated to splat syntax
   (`/api/auth/*splat`, `/*splat`); boot-fatal otherwise.
 - **OTel ceiling on net8.0:** OTel 1.20.x is the newest line targeting
-  net8.0 (1.21+ needs net10+); Microsoft.* / System.* pinned to latest
+  net8.0 (1.21+ needs net10+); Microsoft.*/ System.* pinned to latest
   10.x (11.x needs net9+). Revisit when the runtime moves.
 - **Placer/actor model split:** `provider.placer` admin config
   `{ model, baseUrl?, apiKey? }`, per-request `role:'placer'` flag,
