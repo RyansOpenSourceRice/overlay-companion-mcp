@@ -1,0 +1,83 @@
+name: Citation Check
+
+# Keeps CITATION.cff honest: on every tag push, the cited `version` and
+# `date-released` must match the tag being published. This is a check,
+# not an auto-fix — tags are immutable, so a stale CITATION.cff fails the
+# build. Fix by updating CITATION.cff in the release commit *before*
+# tagging. PRs touching CITATION.cff get a schema sanity check.
+
+on:
+  push:
+    tags:
+      - '*'
+  pull_request:
+    paths:
+      - 'CITATION.cff'
+
+permissions:
+  contents: read
+
+jobs:
+  citation-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Validate CITATION.cff
+        run: |
+          python3 - <<'EOF'
+          import os, re, subprocess, sys
+          import yaml
+
+          with open('CITATION.cff') as f:
+              cff = yaml.safe_load(f)
+
+          errors = []
+          for key in ('cff-version', 'message', 'title', 'authors'):
+              if key not in cff:
+                  errors.append(f'missing required key: {key}')
+          if not re.fullmatch(r'\d+\.\d+\.\d+', str(cff.get('cff-version', ''))):
+              errors.append('cff-version must be MAJOR.MINOR.PATCH (e.g. 1.2.0)')
+
+          ref = os.environ.get('GITHUB_REF', '')
+          if ref.startswith('refs/tags/'):
+              tag = ref.removeprefix('refs/tags/')
+              expected_version = tag.removeprefix('v')
+              actual_version = str(cff.get('version', ''))
+              if actual_version != expected_version:
+                  errors.append(
+                      f"CITATION.cff version '{actual_version}' does not match "
+                      f"tag '{tag}' (expected '{expected_version}'). Update "
+                      f"version: in CITATION.cff in the release commit before tagging."
+                  )
+              try:
+                  tag_date = subprocess.run(
+                      ['git', 'log', '-1', '--format=%cs', f'{tag}^{{commit}}'],
+                      capture_output=True, text=True, check=True,
+                  ).stdout.strip()
+              except subprocess.CalledProcessError:
+                  errors.append(f'could not resolve date of tag {tag!r}')
+                  tag_date = None
+              actual_date = str(cff.get('date-released', ''))
+              if tag_date is not None and actual_date != tag_date:
+                  errors.append(
+                      f"CITATION.cff date-released '{actual_date}' does not match "
+                      f"tag date '{tag_date}'. Update date-released: in CITATION.cff "
+                      f"in the release commit before tagging."
+                  )
+          else:
+              # PR sanity: version/date must at least be present and well-formed.
+              if not re.fullmatch(r'.+', str(cff.get('version', ''))):
+                  errors.append('version: must be present')
+              if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(cff.get('date-released', ''))):
+                  errors.append('date-released: must be YYYY-MM-DD')
+
+          if errors:
+              print('\n'.join(f'::error::{e}' for e in errors))
+              sys.exit(1)
+          print('CITATION.cff OK')
+          EOF
