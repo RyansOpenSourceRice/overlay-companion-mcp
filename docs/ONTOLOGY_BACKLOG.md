@@ -60,6 +60,19 @@ rdflib validate+sort, SHACL), not by hand-editing the `.ttl`.
   Token-spend visibility, not enforcement.
 - **Renovate:** added `gomod` manager group (patch automerge, major/minor
   as PRs) for `backend/`.
+- **New: CITATION.cff.** `CITATION.cff` (schema 1.2.0, Apache-2.0,
+  `version: 2026.11.29.1`, `date-released: 2026-11-29`, no DOI) added
+  under CalVer; must be bumped in the release commit before each tag.
+- **New: citation-check CI gate.** `.github/workflows/citation-check.yml`:
+  every tag push asserts `CITATION.cff` version/date-released match the
+  tag and its commit date (read-only, fails with fix instructions —
+  tags are immutable so no auto-fix); PRs touching `CITATION.cff` get a
+  schema sanity check.
+- **Fix: container-registry startup failure (pre-existing since Aug 2025).**
+  `toLower()` is not a GitHub expression function — every push failed at
+  startup with a workflow-file error. Replaced with a per-job shell step
+  computing `REPO_LOWER`/`IMAGE_NAME` (`tr | GITHUB_ENV`); simplified the
+  metadata `images:` line to use `matrix.name` (dropped `image_env`).
 
 ## Components to add / retire
 

@@ -24,8 +24,9 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME_MCP: ${{ toLower(github.repository) }}/mcp-server
-  IMAGE_NAME_WEB: ${{ toLower(github.repository) }}/web-interface
+  # NOTE: image names are computed per-job (see "Compute image names" steps).
+  # GitHub expression syntax has no case-conversion function, so the previous
+  # toLower() calls here were invalid and failed every run at startup.
 
 # Security: least privilege; jobs elevate individually
 permissions:
@@ -49,17 +50,22 @@ jobs:
           - name: mcp-server
             dockerfile: infra/Dockerfile.mcp
             context: .
-            image_env: IMAGE_NAME_MCP
           - name: web-interface
             dockerfile: infra/Dockerfile.web
             context: .
-            image_env: IMAGE_NAME_WEB
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+
+      - name: Compute image names
+        run: |
+          # GHCR requires lowercase; derive once per job (GITHUB_ENV is job-scoped).
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "REPO_LOWER=${REPO_LOWER}" >> $GITHUB_ENV
+          echo "IMAGE_NAME=${REPO_LOWER}/${{ matrix.name }}" >> $GITHUB_ENV
 
       - name: Generate version tag
         id: version
@@ -106,7 +112,7 @@ jobs:
         timeout-minutes: 3
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
-          images: ${{ env.REGISTRY }}/${{ matrix.image_env == 'IMAGE_NAME_MCP' && env.IMAGE_NAME_MCP || env.IMAGE_NAME_WEB }}
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -198,6 +204,11 @@ jobs:
         image: [mcp-server, web-interface]
 
     steps:
+      - name: Compute image names
+        run: |
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "REPO_LOWER=${REPO_LOWER}" >> $GITHUB_ENV
+
       - name: Determine image tag
         id: tag
         run: |
@@ -225,7 +236,7 @@ jobs:
         id: image-check
         run: |
           set -euo pipefail
-          IMG="${{ env.REGISTRY }}/${{ toLower(github.repository) }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}"
+          IMG="${{ env.REGISTRY }}/${{ env.REPO_LOWER }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}"
           echo "Checking image: $IMG"
           max_attempts=5
           attempt=1
@@ -245,7 +256,7 @@ jobs:
       - name: Create Trivy-skip artifact if image unavailable
         if: steps.image-check.outputs.image_available == 'false'
         run: |
-          echo "Trivy scan skipped for image: ${{ env.REGISTRY }}/${{ toLower(github.repository) }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}" > trivy-skip.txt
+          echo "Trivy scan skipped for image: ${{ env.REGISTRY }}/${{ env.REPO_LOWER }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}" > trivy-skip.txt
           echo "Reason: image not available after retry attempts" >> trivy-skip.txt
         # Upload artifact so maintainers can see why Trivy was skipped
       - name: Upload Trivy-skip artifact
@@ -257,7 +268,7 @@ jobs:
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ toLower(github.repository) }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.REPO_LOWER }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
           format: 'sarif'
           output: 'trivy-results.sarif'
 
