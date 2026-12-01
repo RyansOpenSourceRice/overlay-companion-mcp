@@ -29,7 +29,7 @@ import { ConnectionManager } from './connection-manager.js';
 import { TlsManager, TlsSettings } from './tls-manager.js';
 import { createRemoteJWKSet, jwtVerify, JWTPayload } from 'jose';
 import { toNodeHandler } from 'better-auth/node';
-import { APIError, createLocalAccountIssuer } from 'better-auth';
+import { APIError } from 'better-auth';
 import {
   AuthState,
   hashPassword,
@@ -1061,9 +1061,10 @@ async function verifyPasswordReauth(email: string | undefined, password: string)
     const ctx = await betterAuth.$context;
     const record = await ctx.internalAdapter.findUserByEmail(email.toLowerCase(), { includeAccounts: true });
     if (!record) return false;
-    const issuer = createLocalAccountIssuer('credential');
+    // better-auth >=1.7.7 dropped the synthetic account `issuer` column;
+    // credential accounts are keyed by (providerId, accountId) only.
     const account = record.accounts.find(
-      (a) => a.providerId === 'credential' && a.issuer === issuer && a.accountId === record.user.id,
+      (a) => a.providerId === 'credential' && a.accountId === record.user.id,
     );
     if (!account?.password) return false;
     return await ctx.password.verify({ hash: account.password, password });

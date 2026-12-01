@@ -5,6 +5,11 @@ on:
   pull_request:
   push:
     branches: [main]
+
+# Scorecard Token-Permissions: least privilege — read-only check job.
+permissions:
+  contents: read
+
 jobs:
   compile:
     runs-on: ubuntu-latest

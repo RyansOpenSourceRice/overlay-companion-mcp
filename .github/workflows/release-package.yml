@@ -23,8 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
-      contents: write  # create the GitHub Release
-      packages: write  # push GHCR image
+      contents: write  # create the GitHub Release (no image push in this job)
 
     steps:
     - name: Checkout code
