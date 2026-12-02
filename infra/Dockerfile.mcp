@@ -1,11 +1,11 @@
 # Build stage
-FROM mcr.microsoft.com/dotnet/sdk:8.0@sha256:f7829ddc2ea13c49ac3c82ef58bba03ea138f5ebc6a2d73793dc7c5c702c6274 AS build
+FROM mcr.microsoft.com/dotnet/sdk:8.0@sha256:1b955f179b02df4f0eb5fadedaa898cbe44d620a64aab52eec72c8e91d1355b5 AS build
 WORKDIR /src
 COPY ./src ./src
 RUN dotnet publish ./src/OverlayCompanion.csproj -c Release -o /app/publish
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:8.0@sha256:bcd8942ea3500047deb9aa7dd3d18a711788b93f5487f7f8e67911bb4d5298d9
+FROM mcr.microsoft.com/dotnet/aspnet:8.0@sha256:dccacae9e0e103b5d3ba5fbe442dd8d3316b990cd8f2ec9be0a0ec9db0c0e520
 WORKDIR /app
 COPY --from=build /app/publish .
 ENV ASPNETCORE_URLS=http://0.0.0.0:3000
