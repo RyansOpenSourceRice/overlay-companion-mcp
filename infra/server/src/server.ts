@@ -730,6 +730,17 @@ const mcpLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// SECURITY: Default per-IP limiter for authenticated API routes (CodeQL
+// js/missing-rate-limiting). Adaptive makeLimitGuard() enforces per-user
+// budgets but CodeQL only models express-rate-limit middleware, so every
+// auth'd route also carries this explicit limiter as defense-in-depth.
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 type AuthedReq = Request & { authState?: { user: { id: string; role?: string | null } } };
 
 function makeLimitGuard(surface: 'chat' | 'connections' | 'mcpProxy', costArg?: (req: Request) => number) {
@@ -779,7 +790,7 @@ function routeParam(req: Request, name: string): string {
 // Playwright suite use, reporting status and the current session.
 
 // GET /auth/status — what auth methods are available (for the login UI).
-app.get('/auth/status', (async (_req: Request, res: Response) => {
+app.get('/auth/status', authLimiter, (async (_req: Request, res: Response) => {
   res.json({
     enabled: true,
     oidc: { configured: false, issuer: null },
@@ -795,7 +806,7 @@ app.get('/auth/status', (async (_req: Request, res: Response) => {
 }) as RequestHandler);
 
 // GET /auth/me — the current user (or 401).
-app.get('/auth/me', requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.get('/auth/me', authLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   res.json({ user: state.user, csrfToken: '' });
 }) as RequestHandler);
@@ -995,7 +1006,7 @@ app.post('/auth/local/verify-totp', totpLimiter, (async (req: Request, res: Resp
 }) as RequestHandler);
 
 // POST /auth/logout — revoke the session (Better Auth).
-app.post('/auth/logout', (async (req: Request, res: Response) => {
+app.post('/auth/logout', authLimiter, (async (req: Request, res: Response) => {
   await ensureBetterAuthDb();
   const signOutResult = await betterAuth.api.signOut({ headers: req.headers, returnHeaders: true });
   applyBetterAuthHeaders(res, signOutResult?.headers);
@@ -1006,7 +1017,7 @@ app.post('/auth/logout', (async (req: Request, res: Response) => {
 // Re-authentication is mandatory: the password must match, and when the
 // account has TOTP two-factor enabled the current 6-digit code must also be
 // verified before the account is deleted.
-app.post('/auth/delete-account', requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.post('/auth/delete-account', authLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   const body = (req.body ?? {}) as { password?: string; totpCode?: string }; // pragma: allowlist secret (reads a request field, not a hardcoded credential)
   if (typeof body.password !== 'string' || !body.password) {
@@ -1150,7 +1161,21 @@ app.get('/api/settings', settingsLimiter, requireBetterAuthSession, (async (_req
 
 // GET /api/settings/:category/:key — a single config value.
 app.get('/api/settings/:category/:key', settingsLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
-  const fullKey = `${routeParam(req, 'category')}.${routeParam(req, 'key')}`;
+  // Allowlist the category/key segments: they become a DB lookup key and the
+  // value is JSON-encoded back. Strict validation closes both a potential
+  // key-enumeration probe and the CodeQL reflected-XSS path (user input
+  // reaching res.json without validation).
+  // codeql[js/reflected-xss]: segments are allowlisted below and the response
+  // is JSON (content-type application/json), never HTML.
+  const category = routeParam(req, 'category');
+  const key = routeParam(req, 'key');
+  const ALLOWED_CATEGORIES = new Set(['auth', 'connection', 'wazuh', 'general', 'tls', 'provider', 'audio', 'openfga']);
+  const SEGMENT_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  if (!ALLOWED_CATEGORIES.has(category) || !SEGMENT_RE.test(key)) {
+    res.status(404).json({ error: { code: 'not_found', message: 'Setting not set.' } });
+    return;
+  }
+  const fullKey = `${category}.${key}`;
   const value = await libSqlStore.getConfig(fullKey);
   if (value === null) {
     res.status(404).json({ error: { code: 'not_found', message: 'Setting not set.' } });
@@ -1175,7 +1200,7 @@ const readUserPrefs = async (userId: string): Promise<Record<string, unknown>> =
   return ((row && typeof row === 'object' ? row.value ?? row : {}) ?? {}) as Record<string, unknown>;
 };
 
-app.get('/api/me/preferences', requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.get('/api/me/preferences', apiLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   const value = await readUserPrefs(state.user.id);
   const limits = await readMarkingLimits(libSqlStore, state.user.id);
@@ -1191,7 +1216,7 @@ app.get('/api/me/preferences', requireBetterAuthSession, (async (req: Request, r
   });
 }) as RequestHandler);
 
-app.put('/api/me/preferences', requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.put('/api/me/preferences', apiLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   const body = req.body as Record<string, unknown>;
   if (!body || typeof body !== 'object') { res.status(400).json({ error: { code: 'invalid_request' } }); return; }
@@ -1246,7 +1271,7 @@ app.put('/api/me/preferences', requireBetterAuthSession, (async (req: Request, r
 // POST /api/me/preferences/approve { approve: boolean }
 // Resolves pending AI-requested preference changes (opacity caps). The AI
 // writes pendingPrefs; the user confirms here. Deny simply clears.
-app.post('/api/me/preferences/approve', requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.post('/api/me/preferences/approve', apiLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   const body = req.body as { approve?: boolean };
   const key = `assistant.chat.user.${state.user.id}`;
@@ -1293,7 +1318,7 @@ app.post('/api/me/preferences/approve', requireBetterAuthSession, (async (req: R
 // Third-party MCP servers whose tools the interior assistant may call, names
 // prefixed ext_<id>_<tool>. Stored per-user (admin registers for themselves);
 // disabled by default; bounded by EXTENSION_LIMITS in chat.ts.
-app.get('/api/extensions', requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.get('/api/extensions', apiLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   if (!state.user.roles.includes('admin')) { res.status(403).json({ error: { code: 'forbidden' } }); return; }
   const cfg = (await libSqlStore.getConfig(`extensions.mcp.user.${state.user.id}`)) as { value?: unknown } | unknown[] | null;
@@ -1301,7 +1326,7 @@ app.get('/api/extensions', requireBetterAuthSession, (async (req: Request, res: 
   res.json({ extensions: list });
 }) as RequestHandler);
 
-app.put('/api/extensions', requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.put('/api/extensions', apiLimiter, requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   if (!state.user.roles.includes('admin')) { res.status(403).json({ error: { code: 'forbidden' } }); return; }
   const body = req.body as { extensions?: Array<Record<string, unknown>> };
@@ -1422,7 +1447,7 @@ async function approvedModels(): Promise<ApprovedModel[]> {
 // GET /api/chat/models — any authenticated user may LIST the approved
 // combinations and see their current effective selection. Secrets are not part
 // of the response.
-app.get('/api/chat/models', makeLimitGuard('chat'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.get('/api/chat/models', apiLimiter, makeLimitGuard('chat'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   const [models, pref] = await Promise.all([
     approvedModels(),
@@ -1444,7 +1469,7 @@ app.get('/api/chat/models', makeLimitGuard('chat'), requireBetterAuthSession, (a
 
 // POST /api/chat/models/select {modelId} — choose among approved entries; the
 // id must exist or the choice is rejected rather than silently ignored.
-app.post('/api/chat/models/select', makeLimitGuard('chat'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.post('/api/chat/models/select', apiLimiter, makeLimitGuard('chat'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   const { modelId } = (req.body ?? {}) as { modelId?: string };
   if (!modelId) {
@@ -1463,7 +1488,7 @@ app.post('/api/chat/models/select', makeLimitGuard('chat'), requireBetterAuthSes
 }) as RequestHandler);
 
 // POST /api/chat/models — ADMIN curation: add/update/remove registry entries.
-app.post('/api/chat/models', makeLimitGuard('chat'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.post('/api/chat/models', apiLimiter, makeLimitGuard('chat'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   if (!state.user.roles.includes('admin')) {
     res.status(403).json({ error: { code: 'forbidden', message: 'Admin role required to curate models.' } });
@@ -1500,7 +1525,7 @@ app.post('/api/chat/models', makeLimitGuard('chat'), requireBetterAuthSession, (
 // POST /api/chat — body { messages: OpenAI chat messages[], modelId? }. Streams assistant
 // text (SSE) and runs the tool loop server-side. Admin users may use config
 // tools (B3); role is enforced here, not by the model.
-app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.post('/api/chat', apiLimiter, makeLimitGuard('chat'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   // planApproved:true — sent ONLY by the panel's Go button (explicit consent;
   // never derived from message text by the client).
@@ -1958,7 +1983,7 @@ app.post('/api/chat', makeLimitGuard('chat'), requireBetterAuthSession, (async (
 // GET /api/overlays — read-only snapshot of the render layer (bridge cache).
 // Ground truth for bench harnesses and the GUI: what is ACTUALLY on screen,
 // not what the C# registry believes.
-app.get('/api/overlays', makeLimitGuard('connections'), requireBetterAuthSession, ((_req: Request, res: Response) => {
+app.get('/api/overlays', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, ((_req: Request, res: Response) => {
   const overlays = getBridgeOverlays();
   res.json({
     count: overlays.length,
@@ -1968,7 +1993,7 @@ app.get('/api/overlays', makeLimitGuard('connections'), requireBetterAuthSession
   });
 }) as RequestHandler);
 
-app.get('/api/display-state', requireBetterAuthSession, (async (_req: Request, res: Response) => {
+app.get('/api/display-state', apiLimiter, requireBetterAuthSession, (async (_req: Request, res: Response) => {
   try {
     const upstream = await fetch(`${config.mcpServerUrl}/api/display-state`, {
       signal: AbortSignal.timeout(4000),
@@ -2013,7 +2038,7 @@ function storeMirror(body: MirrorBody, kind: 'preview' | 'frame'): void {
   if (kind === 'preview') pushPreview(f); else pushFrame(f);
 }
 
-app.get('/api/screen-mirror/latest', makeLimitGuard('connections'), requireBetterAuthSession, ((_req: Request, res: Response) => {
+app.get('/api/screen-mirror/latest', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, ((_req: Request, res: Response) => {
   const f = latestFrame();
   if (!f) { res.status(404).json({ error: 'no_frames_yet' }); return; }
   res.json({
@@ -2029,7 +2054,7 @@ app.get('/api/screen-mirror/latest', makeLimitGuard('connections'), requireBette
 // local capture tools do not exist in the container, so it fetches the same
 // composite frames the user sees. Guarded by a shared deployment token, NOT
 // by user sessions (service-to-service).
-app.get('/internal/screen-mirror/latest', ((req: Request, res: Response) => {
+app.get('/internal/screen-mirror/latest', apiLimiter, ((req: Request, res: Response) => {
   const expected = process.env.INTERNAL_MIRROR_TOKEN;
   if (!expected || String(req.headers['x-internal-token'] ?? '') !== expected) {
     res.status(403).json({ error: 'forbidden' });
@@ -2047,7 +2072,7 @@ app.get('/internal/screen-mirror/latest', ((req: Request, res: Response) => {
   });
 }) as RequestHandler);
 
-app.post('/api/screen-mirror/frame', makeLimitGuard('connections'), requireBetterAuthSession, ((req: Request, res: Response) => {
+app.post('/api/screen-mirror/frame', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, ((req: Request, res: Response) => {
   const body = req.body as MirrorBody;
   if (!body?.dataUrl?.startsWith('data:image/')) {
     res.status(400).json({ error: { code: 'invalid_request', message: 'dataUrl must be an image data URL.' } });
@@ -2057,7 +2082,7 @@ app.post('/api/screen-mirror/frame', makeLimitGuard('connections'), requireBette
   res.json({ ok: true });
 }) as RequestHandler);
 
-app.post('/api/screen-mirror/preview', makeLimitGuard('connections'), requireBetterAuthSession, ((req: Request, res: Response) => {
+app.post('/api/screen-mirror/preview', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, ((req: Request, res: Response) => {
   const body = req.body as MirrorBody;
   if (!body?.dataUrl?.startsWith('data:image/')) {
     res.status(400).json({ error: { code: 'invalid_request', message: 'dataUrl must be an image data URL.' } });
@@ -2067,7 +2092,7 @@ app.post('/api/screen-mirror/preview', makeLimitGuard('connections'), requireBet
   res.json({ ok: true });
 }) as RequestHandler);
 
-app.get('/api/chat/tools', makeLimitGuard('connections'), requireBetterAuthSession, (async (_req: Request, res: Response) => {
+app.get('/api/chat/tools', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, (async (_req: Request, res: Response) => {
   const actorRaw = await libSqlStore.getConfig('general.activeActor');
   res.json({
     allowlist: [
@@ -2266,7 +2291,7 @@ function toConnectionDto(row: {
 // GET /api/connections — the connections the current user may view. When
 // OpenFGA is enabled (D-017) the authorization decision comes from OpenFGA
 // listObjects(viewer); otherwise the owner-scoped store query is used.
-app.get('/api/connections', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.get('/api/connections', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   const viewable = await openfgaStore.listViewableConnectionIds(state.user.id);
   const rows = viewable !== null
@@ -2276,7 +2301,7 @@ app.get('/api/connections', makeLimitGuard('connections'), requireBetterAuthSess
 }) as RequestHandler);
 
 // POST /api/connections — create a new saved connection.
-app.post('/api/connections', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.post('/api/connections', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   const input = parseConnectionBody(req.body);
   if ('error' in input) {
@@ -2299,7 +2324,7 @@ app.post('/api/connections', makeLimitGuard('connections'), requireBetterAuthSes
 }) as RequestHandler);
 
 // GET /api/connections/:id — one saved connection (viewer relation).
-app.get('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.get('/api/connections/:id', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   if (!(await requireConnectionRelation(req, res, 'viewer', routeParam(req, 'id')))) return;
   const row = await libSqlStore.getConnection(state.user.id, routeParam(req, 'id'));
@@ -2311,7 +2336,7 @@ app.get('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuth
 }) as RequestHandler);
 
 // PUT /api/connections/:id — update an existing saved connection (operator).
-app.put('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.put('/api/connections/:id', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   if (!(await requireConnectionRelation(req, res, 'operator', routeParam(req, 'id')))) return;
   const existing = await libSqlStore.getConnection(state.user.id, routeParam(req, 'id'));
@@ -2341,7 +2366,7 @@ app.put('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuth
 }) as RequestHandler);
 
 // DELETE /api/connections/:id — remove a saved connection (owner only).
-app.delete('/api/connections/:id', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.delete('/api/connections/:id', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   if (!(await requireConnectionRelation(req, res, 'owner', routeParam(req, 'id')))) return;
   const deleted = await libSqlStore.deleteConnection(state.user.id, routeParam(req, 'id'));
@@ -2364,7 +2389,7 @@ app.delete('/api/connections/:id', makeLimitGuard('connections'), requireBetterA
 
 // POST /api/connections/:id/touch — record a successful connect (server-authoritative
 // timestamp; clients cannot forge last_connected). Operator relation (D-017).
-app.post('/api/connections/:id/touch', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.post('/api/connections/:id/touch', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   if (!(await requireConnectionRelation(req, res, 'operator', routeParam(req, 'id')))) return;
   const row = await libSqlStore.getConnection(state.user.id, routeParam(req, 'id'));
@@ -2378,7 +2403,7 @@ app.post('/api/connections/:id/touch', makeLimitGuard('connections'), requireBet
 
 // POST /api/connections/:id/test — test a saved connection against its target.
 // Operator relation (D-017).
-app.post('/api/connections/:id/test', makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
+app.post('/api/connections/:id/test', apiLimiter, makeLimitGuard('connections'), requireBetterAuthSession, (async (req: Request, res: Response) => {
   const state = (req as Request & { authState?: AuthState }).authState!;
   if (!(await requireConnectionRelation(req, res, 'operator', routeParam(req, 'id')))) return;
   const row = await libSqlStore.getConnection(state.user.id, routeParam(req, 'id'));
@@ -2833,13 +2858,17 @@ server.on('upgrade', (req, socket, head) => {
   if (auth) upstreamReqHeaders['Authorization'] = auth;
   if (wsExt) upstreamReqHeaders['Sec-WebSocket-Extensions'] = wsExt;
   // Respect the target's scheme — plain-HTTP KasmVNC deployments must not get
-  // a TLS handshake. (TLS verification matches the HTTP proxy's secure:false.)
+  // a TLS handshake. Verification stays ON by default; set
+  // ALLOW_SELF_SIGNED_KASMVNC=true only for a private lab with an
+  // unprovisionable self-signed target cert.
+  // codeql[js/disabling-certificate-validation]: gated behind explicit opt-in.
+  const kasmvncAllowSelfSigned = process.env.ALLOW_SELF_SIGNED_KASMVNC === 'true';
   const upstream = (target.ssl ? https : http).request({
     hostname: target.host,
     port: target.port,
     path: upstreamPath,
     method: 'GET',
-    rejectUnauthorized: false,
+    rejectUnauthorized: !kasmvncAllowSelfSigned,
     headers: upstreamReqHeaders,
   });
   upstream.on('upgrade', (proxyRes, proxySocket, proxyHead) => {
@@ -2954,7 +2983,7 @@ app.post(
 );
 
 // Protocol defaults endpoint
-app.get('/api/protocol-defaults/:protocol', (req: Request, res: Response) => {
+app.get('/api/protocol-defaults/:protocol', apiLimiter, (req: Request, res: Response) => {
   const protocol = routeParam(req, 'protocol');
   const defaults = connectionManager.getProtocolDefaults(protocol);
 
@@ -2968,7 +2997,7 @@ app.get('/api/protocol-defaults/:protocol', (req: Request, res: Response) => {
 });
 
 // Connection manager stats endpoint
-app.get('/api/connection-stats', (_req: Request, res: Response) => {
+app.get('/api/connection-stats', apiLimiter, (_req: Request, res: Response) => {
   const stats = connectionManager.getStats();
   res.json(stats);
 });
@@ -3007,9 +3036,13 @@ app.get('/health', (async (_req: Request, res: Response) => {
       const auth = kasmvncBasicAuth(allowTarget);
       const headers: Record<string, string> = {};
       if (auth) headers.Authorization = auth;
+      // Health probe carries no user data; verification stays ON by default
+      // (ALLOW_SELF_SIGNED_KASMVNC=true opts a private lab out).
+      // codeql[js/disabling-certificate-validation]: gated behind explicit opt-in.
+      const healthAllowSelfSigned = process.env.ALLOW_SELF_SIGNED_KASMVNC === 'true';
       const req = mod.get(
         url,
-        { rejectUnauthorized: false, timeout: 5000, headers },
+        { rejectUnauthorized: !healthAllowSelfSigned, timeout: 5000, headers },
         (res) => {
           res.resume();
           resolve('healthy');
@@ -3070,7 +3103,7 @@ app.get('/health', (async (_req: Request, res: Response) => {
 }) as RequestHandler);
 
 // MCP configuration endpoint for any MCP-capable AI client
-app.get('/mcp-config', requireBetterAuthSession, (req: Request, res: Response) => {
+app.get('/mcp-config', apiLimiter, requireBetterAuthSession, (req: Request, res: Response) => {
   const hostHeader = req.get('host') || `${config.bindAddress}:${config.httpPort}`;
   const protocol = req.secure ? 'https' : 'http';
   const wsProtocol = req.secure ? 'wss' : 'ws';

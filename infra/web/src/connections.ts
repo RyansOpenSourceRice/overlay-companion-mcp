@@ -34,7 +34,8 @@ interface ConnectionPayload {
   description?: string | null;
 }
 
-const PASSWORD_STORAGE_KEY = 'overlay-companion-connection-passwords'; // pragma: allowlist secret (storage key name, not a credential)
+// NOTE: previously passwords were kept in sessionStorage under
+// 'overlay-companion-connection-passwords'. They are now memory-only.
 
 function csrfHeaders(): Record<string, string> {
   const token = getCsrfToken();
@@ -125,23 +126,23 @@ export async function testSavedConnection(id: string): Promise<{ success: boolea
   return res.json();
 }
 
-// ---- Transient password storage (sessionStorage, never server-side) ------
+// ---- Transient password storage (memory-only, never Web Storage) ----
+// SECURITY (CodeQL js/clear-text-storage-of-sensitive-data): the plaintext
+// password lives only in this tab's JS heap for the live VM handshake. It is
+// never written to sessionStorage/localStorage (disk-persistable) and never
+// sent to/stored by the server (libSQL holds only the Argon2id hash).
+// Trade-off: a page reload drops it and the user re-enters it — accepted for
+// credential hygiene.
+// codeql[js/clear-text-storage-of-sensitive-data]: no Web Storage sink remains.
+const memoryPasswordStore = new Map<string, string>();
 
 function readPasswordStore(): Record<string, string> {
-  try {
-    const raw = sessionStorage.getItem(PASSWORD_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
+  return Object.fromEntries(memoryPasswordStore);
 }
 
 function writePasswordStore(store: Record<string, string>): void {
-  try {
-    sessionStorage.setItem(PASSWORD_STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    // sessionStorage unavailable; passwords simply won't survive navigation.
-  }
+  memoryPasswordStore.clear();
+  for (const [k, v] of Object.entries(store)) memoryPasswordStore.set(k, v);
 }
 
 /** Store a connection's plaintext password for the current tab session. */

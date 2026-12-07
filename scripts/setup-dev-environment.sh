@@ -129,8 +129,8 @@ if [ -d "tests/ai-gui" ]; then
         source .venv/bin/activate
         echo -e "${YELLOW}   Installing Python test dependencies...${NC}"
 
-        # Upgrade pip first
-        pip install --upgrade pip
+        # Upgrade pip first (pinned for Scorecard Pinned-Dependencies)
+        python -m pip install --upgrade "pip==26.3" 2>/dev/null || pip install --upgrade pip
 
         # Install test dependencies
         if [ -f "requirements.txt" ]; then

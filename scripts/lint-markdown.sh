@@ -31,15 +31,15 @@ install_tools() {
     tools_needed=()
 
     if ! check_tool "markdownlint"; then
-        tools_needed+=("markdownlint-cli")
+        tools_needed+=("markdownlint-cli@0.50.1")
     fi
 
     if ! check_tool "cspell"; then
-        tools_needed+=("cspell")
+        tools_needed+=("cspell@10.7.0")
     fi
 
     if ! check_tool "markdown-toc"; then
-        tools_needed+=("markdown-toc")
+        tools_needed+=("markdown-toc@1.2.0")
     fi
 
     if [ ${#tools_needed[@]} -ne 0 ]; then

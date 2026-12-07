@@ -59,6 +59,8 @@
   "overrides": {
     "cross-spawn": "^8.0.0",
     "axios": "^1.21.1",
-    "follow-redirects": "^1.16.3"
+    "follow-redirects": "^1.16.3",
+    "glob": "^15.0.2",
+    "minimatch": "^11.0.10"
   }
 }

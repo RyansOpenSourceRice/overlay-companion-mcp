@@ -49,14 +49,14 @@ jobs:
       - name: Build web frontend
         timeout-minutes: 5
         run: |
-          cd infra/web && npm install && npm run build
+          cd infra/web && npm ci --no-audit --no-fund && npm run build
           mkdir -p ../server/public
           cp -r dist/* ../server/public/
 
       - name: Build management server
         timeout-minutes: 5
         run: |
-          cd infra/server && npm install && npm run build
+          cd infra/server && npm ci --no-audit --no-fund && npm run build
 
       - name: Test management server
         timeout-minutes: 5
@@ -91,7 +91,7 @@ jobs:
             -p 127.0.0.1:16686:16686 \
             -p 127.0.0.1:4318:4318 \
             -e COLLECTOR_OTLP_ENABLED=true \
-            jaegertracing/all-in-one:1.53.0
+            jaegertracing/all-in-one:1.53.0@sha256:60e65bfffe1f66aee96d6fc8b6bf65afd42016be5dcc09d2e15d8462f7d9409c
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:16686/ > /dev/null 2>&1; then
               echo "Jaeger is up"
@@ -172,7 +172,7 @@ jobs:
           BASE_URL: http://localhost:8080
         run: |
           cd infra/scripts
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           node node_modules/playwright-core/cli.js install --with-deps firefox
           node bench/mcp-proxy.mjs
           node ci-suite.mjs

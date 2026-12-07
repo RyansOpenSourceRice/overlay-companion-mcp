@@ -84,7 +84,7 @@ jobs:
       timeout-minutes: 3
       run: |
         echo "📦 Installing markdown tools (max 3 minutes)..."
-        npm install -g markdownlint-cli cspell markdown-toc
+        npm install -g "markdownlint-cli@0.50.1" "cspell@10.7.0" "markdown-toc@1.2.0"
 
     - name: Run markdown linting
       continue-on-error: true
@@ -321,7 +321,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
     - name: Run Trivy vulnerability scanner
-      uses: aquasecurity/trivy-action@master
+      uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
       with:
         scan-type: 'fs'
         scan-ref: '.'
@@ -329,7 +329,7 @@ jobs:
         output: 'trivy-results.sarif'
 
     - name: Upload Trivy scan results
-      uses: github/codeql-action/upload-sarif@v4
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
       if: always() && github.repository_owner == 'RyansOpenSourceRice'
       with:
         sarif_file: 'trivy-results.sarif'

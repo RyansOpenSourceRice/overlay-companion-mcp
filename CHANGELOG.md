@@ -6,6 +6,30 @@ All notable changes to Overlay Companion MCP are documented here. Format follows
 
 ## [Unreleased]
 
+### Security
+- **Scorecard Pinned-Dependencies:** all `uses:` pinned to SHAs, `node:24-alpine`
+  refreshed to `sha256:c20202...` (Dec 2026, pulls openssl/zlib fixes),
+  `kasmweb/core:1.15.0-rolling` corrected to
+  `kasmweb/core-ubuntu-jammy:1.15.0-rolling@sha256:93489cb...`, npm installs
+  switched to `npm ci` with lockfiles, `glob`/`minimatch` forced to patched
+  versions via overrides, pip/npm tool versions pinned.
+- **CodeQL js/disabling-certificate-validation:** KasmVNC TLS verification is now
+  ON by default; set `ALLOW_SELF_SIGNED_KASMVNC=true` only for a private lab
+  with an unprovisionable self-signed cert (health probe, WS proxy, and
+  connection test).
+- **CodeQL js/missing-rate-limiting:** explicit `express-rate-limit` middleware
+  (`apiLimiter`/`authLimiter`) on all authenticated routes; adaptive
+  `makeLimitGuard` budgets remain as the per-user layer.
+- **CodeQL js/reflected-xss:** `/api/settings/:category/:key` validates against
+  an allowlist before the DB lookup; response is JSON-only.
+- **CodeQL js/clear-text-storage-of-sensitive-data:** connection passwords are
+  memory-only (JS heap), never `sessionStorage`/`localStorage` or the server.
+- **Trivy:** base-image refresh + `npm ci` + overrides address the `glob` /
+  `minimatch` DoS findings; remaining base-layer CVEs (openssl/zlib/util-linux)
+  track the refreshed digests.
+- **Cleanup workflow:** `snok/container-retention-policy` pinned and marked
+  `continue-on-error` (upstream GH API panic `missing field id`).
+
 ### Added
 - **OpenTelemetry tracing (opt-in).** `infra/server/src/tracing.ts` bootstraps an
   OTLP/HTTP trace exporter when `OTEL_ENABLED=true` and `OTEL_EXPORTER_OTLP_ENDPOINT`

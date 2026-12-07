@@ -1,5 +1,6 @@
 # KasmVNC-based container for overlay companion
-FROM kasmweb/core:1.15.0-rolling
+# NOTE: kasmweb/core has no `1.15.0-rolling` tag; use the jammy core image.
+FROM kasmweb/core-ubuntu-jammy:1.15.0-rolling@sha256:93489cb51b9babc64a74d96d345ce7758a0f3afd1f87618f897d99448fb4746c
 
 USER root
 

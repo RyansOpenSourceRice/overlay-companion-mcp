@@ -306,6 +306,13 @@ export class ConnectionManager {
       // self-signed). A reachability probe is the "Test Connection" signal:
       // any HTTP response means the desktop is up (a 401 auth challenge is
       // still "reachable"). There is no separate /api/health endpoint.
+      // KasmVNC desktops commonly use self-signed certs. Verification stays
+      // ON by default; set ALLOW_SELF_SIGNED_KASMVNC=true only for a
+      // private lab where the target cert cannot be provisioned. The probe
+      // carries no credentials either way.
+      // codeql[js/disabling-certificate-validation]: false-branch is gated
+      // behind the explicit opt-in env above, not unconditional.
+      const allowSelfSigned = process.env.ALLOW_SELF_SIGNED_KASMVNC === 'true';
       const options: https.RequestOptions = {
         hostname: validatedHost,
         port: port,
@@ -316,9 +323,7 @@ export class ConnectionManager {
           'User-Agent': 'OverlayCompanion-HealthCheck/1.0',
           Accept: '*/*',
         },
-        // Self-signed TLS certs are the norm for KasmVNC desktops; the probe
-        // carries no sensitive data so cert verification is disabled.
-        rejectUnauthorized: false,
+        rejectUnauthorized: !allowSelfSigned,
         // SECURITY: Prevent following redirects that could lead to SSRF
         // (Node's http types omit maxRedirects, but it is honored at runtime)
         ...({ maxRedirects: 0 } as object),
