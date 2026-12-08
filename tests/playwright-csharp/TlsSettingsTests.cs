@@ -61,7 +61,8 @@ public class TlsSettingsTests : PlaywrightWebTestBase
         {
             await Context!.AddCookiesAsync(new[]
             {
-                new Cookie { Name = "better-auth.session_token", Value = AssemblyInit.SessionCookieValue, Url = TargetUrl.TrimEnd('/') + "/", Path = "/" }
+                // Playwright requires either Url or Domain+Path, not both.
+                new Cookie { Name = "better-auth.session_token", Value = AssemblyInit.SessionCookieValue, Url = TargetUrl.TrimEnd('/') + "/" }
             });
             await GoToAsync("/");
         }

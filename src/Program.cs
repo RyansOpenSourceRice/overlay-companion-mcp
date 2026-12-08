@@ -394,12 +394,9 @@ public class Program
             var token = tokenSvc.GenerateToken("viewer");
             return Results.Json(new { token, protection = true });
         });
-        // Serve static web UI at /setup
-        app.MapGet("/setup", async context =>
-        {
-            context.Response.ContentType = "text/html; charset=utf-8";
-            await context.Response.SendFileAsync(Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html"));
-        });
+        // Static web UI is served from wwwroot at "/" by default; the /setup
+        // configuration page above is the canonical setup route (the duplicate
+        // /setup -> wwwroot mapping caused ASP0022 ambiguous-match warnings).
 
         app.MapGet("/config/json", () => Results.Content(GetMcpConfigurationJson(), "application/json"));
         app.MapGet("/config/stdio", () => Results.Json(GetMcpConfigurationStdio()));

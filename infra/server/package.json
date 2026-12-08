@@ -38,7 +38,7 @@
     "jose": "^6.0.0",
     "kysely": "^0.29.5",
     "rate-limiter-flexible": "^11.2.0",
-    "ws": "^8.14.2"
+    "ws": "^8.23.1"
   },
   "engines": {
     "node": ">=24.20.0"

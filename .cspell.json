@@ -1260,6 +1260,10 @@
     "dynamicism",
     "ollama",
     "prefs",
-    "qwen"
+    "qwen",
+    "kasmweb",
+    "lockfiles",
+    "unprovisionable",
+    "snok"
   ]
 }

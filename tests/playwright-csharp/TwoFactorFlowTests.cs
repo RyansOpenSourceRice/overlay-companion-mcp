@@ -24,8 +24,9 @@ public class TwoFactorFlowTests : PlaywrightWebTestBase
     [TestMethod]
     public async Task TotpEnable_ThenLogin_RequiresAndVerifiesSecondFactor()
     {
+        string user = $"pw-2fa-admin-{System.DateTime.Now.Ticks}@overlay.test";
         // 1. Register + sign in (a session is required to enable 2FA).
-        await RegisterOrLoginAsync(TestUsername, TestPassword);
+        await RegisterOrLoginAsync(user, TestPassword);
 
         // 2. Enable TOTP: the plugin returns an otpauth URI with the shared secret.
         var enable = await FetchJsonAsync(
@@ -46,7 +47,7 @@ public class TwoFactorFlowTests : PlaywrightWebTestBase
         // 5. Password login now returns a two-factor challenge, not a user.
         var login = await FetchJsonAsync(
             "/auth/local/login", "POST",
-            $"{{\"username\":\"{TestUsername}\",\"password\":\"{TestPassword}\"}}");
+            $"{{\"username\":\"{user}\",\"password\":\"{TestPassword}\"}}");
         Assert.AreEqual(200, login.Status, $"Login should succeed: {login.Body}");
         Assert.AreEqual(true, JsonBool(login.Body, "twoFactor.required"),
             "Login should demand a second factor for a 2FA-enabled account.");
@@ -60,7 +61,7 @@ public class TwoFactorFlowTests : PlaywrightWebTestBase
         // 7. The session is now established.
         await GoToAsync("/auth/me");
         var me = await BodyTextAsync();
-        Assert.IsTrue(me.Contains(TestUsername) || me.Contains("\"user\""),
+        Assert.IsTrue(me.Contains(user) || me.Contains("\"user\""),
             "After 2FA verification, /auth/me should return the user.");
     }
 
@@ -68,7 +69,10 @@ public class TwoFactorFlowTests : PlaywrightWebTestBase
     public async Task TotpVerify_WrongCode_Returns401()
     {
         // Set up a 2FA-enabled account (same flow as above, up to confirmation).
-        await RegisterOrLoginAsync(TestUsername, TestPassword);
+        // Unique user per test: the suite shares one server DB, so reusing the
+        // first test's user would hit "already enabled" 401 on enable.
+        string user = $"pw-2fa-wrong-{System.DateTime.Now.Ticks}@overlay.test";
+        await RegisterOrLoginAsync(user, TestPassword);
         var enable = await FetchJsonAsync(
             "/api/auth/two-factor/enable", "POST",
             $"{{\"method\":\"totp\",\"password\":\"{TestPassword}\"}}");
@@ -80,7 +84,7 @@ public class TwoFactorFlowTests : PlaywrightWebTestBase
         await FetchStatusAsync("/auth/logout", "POST");
         await FetchJsonAsync(
             "/auth/local/login", "POST",
-            $"{{\"username\":\"{TestUsername}\",\"password\":\"{TestPassword}\"}}");
+            $"{{\"username\":\"{user}\",\"password\":\"{TestPassword}\"}}");
 
         // A wrong code must be rejected as 401 (auth_failed), never accepted.
         var bad = await FetchJsonAsync("/auth/local/verify-totp", "POST", "{\"code\":\"000000\"}");

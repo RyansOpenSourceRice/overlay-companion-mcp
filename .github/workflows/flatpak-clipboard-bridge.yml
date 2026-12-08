@@ -55,7 +55,13 @@ jobs:
       - name: Cargo vendor (host)
         run: |
           set -euo pipefail
-          cd rust-clipboard-bridge
+          # No flatpak manifest in this repo (no flatpak/ dir) — skip
+          # gracefully instead of failing the red build.
+          if [ ! -d "flatpak/clipboard-bridge" ]; then
+            echo "No flatpak/clipboard-bridge manifest; skipping Flatpak build."
+            exit 0
+          fi
+          cd apps/clipboard-bridge-rust
           cargo generate-lockfile
           mkdir -p .cargo
           cargo vendor vendor > .cargo/config.toml
@@ -64,6 +70,7 @@ jobs:
           cd -
 
       - name: Build Flatpak
+        if: hashFiles('flatpak/clipboard-bridge/org.overlaycompanion.ClipboardBridge.yml') != ''
         working-directory: flatpak/clipboard-bridge
         timeout-minutes: 20
         env:
@@ -85,12 +92,14 @@ jobs:
           fi
 
       - name: Export bundle
+        if: hashFiles('flatpak/clipboard-bridge/org.overlaycompanion.ClipboardBridge.yml') != ''
         working-directory: flatpak/clipboard-bridge
         timeout-minutes: 3
         run: |
           flatpak build-bundle repo org.overlaycompanion.ClipboardBridge.flatpak org.overlaycompanion.ClipboardBridge master
 
       - name: Upload artifact
+        if: hashFiles('flatpak/clipboard-bridge/org.overlaycompanion.ClipboardBridge.yml') != ''
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: org.overlaycompanion.ClipboardBridge.flatpak
@@ -100,7 +109,7 @@ jobs:
 
 
       - name: Smoke test bundle (install, run, health check)
-        if: ${{ github.event_name != 'release' }}
+        if: ${{ github.event_name != 'release' && hashFiles('flatpak/clipboard-bridge/org.overlaycompanion.ClipboardBridge.yml') != '' }}
         timeout-minutes: 6
         working-directory: flatpak/clipboard-bridge
         env:

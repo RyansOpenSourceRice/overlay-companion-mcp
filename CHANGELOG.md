@@ -30,6 +30,22 @@ All notable changes to Overlay Companion MCP are documented here. Format follows
 - **Cleanup workflow:** `snok/container-retention-policy` pinned and marked
   `continue-on-error` (upstream GH API panic `missing field id`).
 
+### Fixed
+- **CI red → green:** cspell dictionary gains `kasmweb`, `lockfiles`,
+  `unprovisionable`, `snok` (fixes pre-commit + Markdown Lint); Flatpak
+  clipboard-bridge workflow skips gracefully when no `flatpak/` manifest
+  exists and vendors from `apps/clipboard-bridge-rust` (fixes
+  `cd rust-clipboard-bridge` failure); duplicate `MapGet("/setup")` removed
+  (fixes ASP0022 ambiguous-match warning).
+- **E2E (Playwright FireFox):** `TlsSettingsTests` cookie fix (Url XOR Path);
+  `ConnectionFlowTests` uses an email login (`conn-pw-admin@overlay.test`);
+  `TwoFactorFlowTests` uses unique users per test (shared DB isolation);
+  `mcp-proxy.mjs` accepts stateless mode (no `mcp-session-id` when result
+  payload proves the proxy streamed).
+- **Trivy actionable:** `ws` bumped `^8.14.2` → `^8.23.1`
+  (CVE-2026-140009); remaining 287 open are base-layer-only (util-linux,
+  pam, ncurses, gcc, openssl in images) tracking refreshed digests.
+
 ### Added
 - **OpenTelemetry tracing (opt-in).** `infra/server/src/tracing.ts` bootstraps an
   OTLP/HTTP trace exporter when `OTEL_ENABLED=true` and `OTEL_EXPORTER_OTLP_ENDPOINT`

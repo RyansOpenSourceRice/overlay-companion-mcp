@@ -12,7 +12,7 @@ namespace OverlayCompanion.Tests.Playwright;
 [TestClass]
 public class ConnectionFlowTests : PlaywrightWebTestBase
 {
-    private const string TestUsername = "conn-pw-admin";
+    private const string TestUsername = "conn-pw-admin@overlay.test";
     private const string TestPassword = "TestPassphrase!2026"; // pragma: allowlist secret (test fixture)
     private const string ConnPassword = "VncPass123!"; // pragma: allowlist secret (test fixture)
 
