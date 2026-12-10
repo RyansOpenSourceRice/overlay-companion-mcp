@@ -30,7 +30,7 @@
     <!-- Web-only build: GTK4 desktop UI removed -->
 
     <!-- System libraries (updated for security) -->
-    <PackageReference Include="System.Text.Json" Version="10.0.15" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.15" />
 
     <!-- OpenTelemetry: export MCP tool-call traces to OTLP/Jaeger.
